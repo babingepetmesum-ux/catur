@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="id" data-ivg-page="owner">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Panel Owner — MySatpam.com | IvanGuard Enterprise V7.0</title>
+  <meta name="description" content="Panel Super Admin & Manajemen Kontrak SaaS IvanGuard Enterprise V7.0">
+  <meta property="og:title" content="Panel Owner — MySatpam.com | IvanGuard Enterprise V7.0">
+  <meta property="og:description" content="Panel Super Admin & Manajemen Kontrak SaaS IvanGuard Enterprise V7.0">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="./favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32x32.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
+  <style>html{background-color:#0b1329;color:#f1f5f9}html[data-ivg-theme="light"]{background-color:#eef2f6;color:#0f172a}.hidden{display:none}</style>
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem("IVG_V6_PREF_THEME") || localStorage.getItem("IVG_V5_PREF_THEME");
+        if (t === "light" || t === "dark") {
+          document.documentElement.dataset.ivgTheme = t;
+          if (t === "light") {
+            document.documentElement.style.backgroundColor = "#eef2f6";
+            document.documentElement.style.color = "#0f172a";
+          }
+        }
+        var l = localStorage.getItem("IVG_V6_PREF_LANG") || localStorage.getItem("IVG_V5_PREF_LANG");
+        if (l === "en" || l === "id") document.documentElement.lang = l;
+      } catch (_) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="./ivanguard-tw.css?v=7.0">
+  <link rel="stylesheet" href="./ivanguard.css?v=7.0">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.0/ethers.umd.min.js"></script>
+</head>
+<body class="bg-shido-dark text-slate-100 min-h-screen font-sans selection:bg-shido-500 selection:text-white">
+
+  <!-- HEADER & WALLET ROUTING -->
+  <header class="bg-shido-card border-b border-slate-800 sticky top-0 z-50 px-4 py-3 flex justify-between items-center gap-3 shadow-lg">
+    <div class="flex items-center space-x-3 min-w-0">
+      <div class="shrink-0">
+        <div id="headerBujpLogoFallback" class="w-10 h-10 bg-white rounded-xl border border-slate-700/70 overflow-hidden flex items-center justify-center shadow-sm">
+          <img src="./logo.png" alt="mysatpam.com" class="w-full h-full object-contain">
+        </div>
+        <img id="headerBujpLogoImg" src="" alt="Logo BUJP" referrerpolicy="no-referrer" class="w-10 h-10 rounded-xl object-cover border border-shido-500/40 bg-slate-900 hidden">
+      </div>
+      <div class="min-w-0">
+        <h1 class="font-bold text-base sm:text-lg tracking-wide leading-tight truncate">
+          <span id="headerBujpName" class="text-white truncate">mysatpam.com</span>
+        </h1>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2 shrink-0">
+      <div class="flex items-center bg-slate-900 border border-slate-700 rounded-xl p-1 gap-1" role="group" aria-label="Tampilan dan Bahasa" data-i18n-aria="pref_controls_aria">
+        <button type="button" onclick="toggleAppTheme()" id="btnToggleTheme" title="UI Gelap aktif — klik untuk beralih ke UI Terang" aria-label="Ganti tema UI gelap atau terang" class="px-2 py-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-amber-300 border border-slate-700/80 text-xs font-bold transition flex items-center gap-1 cursor-pointer">
+          <i id="iconThemeToggle" class="fa-solid fa-moon"></i>
+          <span id="lblThemeToggle" class="hidden md:inline">Gelap</span>
+        </button>
+        <button type="button" onclick="toggleAppLanguage()" id="btnToggleLang" title="Bahasa Indonesia aktif — klik untuk beralih ke English (EN)" aria-label="Pilih bahasa antarmuka" class="px-2 py-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-sky-300 border border-slate-700/80 text-[11px] font-mono font-bold transition flex items-center gap-1 cursor-pointer">
+          <i class="fa-solid fa-globe text-[10px]"></i>
+          <span id="lblLangToggle">ID</span>
+        </button>
+      </div>
+
+      <!-- Indikator Bulat Status Jaringan Wallet (Hanya tampil saat MetaMask terhubung: Hijau / Kuning / Merah tanpa teks) -->
+      <span id="walletNetworkIndicator" class="hidden relative items-center justify-center w-3.5 h-3.5 shrink-0" data-i18n-title="wallet_net_title" data-i18n-aria="wallet_net_title" title="Status Jaringan Wallet" aria-label="Status Jaringan Wallet">
+        <span id="walletNetworkPing" class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+        <span id="walletNetworkDot" class="relative inline-flex rounded-full h-3 w-3 bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.85)]"></span>
+      </span>
+
+      <div class="flex items-center bg-slate-900 border border-slate-700 rounded-xl p-1 gap-1.5">
+        <button onclick="toggleMetaMask()" id="btnRealMetaMask" data-i18n-title="connect_wallet_title" title="Connect Wallet (PC &amp; HP)" aria-label="Connect Wallet" class="px-2.5 py-1.5 bg-amber-500/20 hover:bg-amber-500/30 text-amber-400 border border-amber-500/30 rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer">
+          <i id="iconMetaMask" class="fa-solid fa-wallet"></i>
+          <span id="lblMetaMaskShort" class="hidden sm:inline" data-i18n="connect_wallet">Connect Wallet</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- BAR AKSI RINGKAS -->
+  <div class="bg-slate-950/90 border-b border-slate-800/80 px-4 py-1.5 text-[11px]">
+    <div class="max-w-7xl mx-auto flex justify-end items-center gap-2">
+      <button onclick="syncFromSmartContract(true)" class="px-2 py-0.5 rounded bg-slate-900 hover:bg-slate-800 text-emerald-400 border border-slate-700 font-semibold transition">
+        <i class="fa-solid fa-rotate mr-1"></i><span data-i18n="sync_onchain">Sync On-Chain</span>
+      </button>
+      <button onclick="openTxHistoryModal()" class="px-2 py-0.5 rounded bg-slate-900 hover:bg-slate-800 text-sky-400 border border-slate-700 font-mono transition">
+        <i class="fa-solid fa-cube mr-1"></i><span data-i18n="log_tx">Log Tx</span> (<span id="lblTxCount">0</span>)
+      </button>
+    </div>
+  </div>
+
+  <!-- BANNER CALON OWNER 2-STEP -->
+  <div id="pendingOwnerBanner" class="bg-amber-500/15 border-b border-amber-500/40 px-4 py-2.5 text-xs hidden">
+    <div class="max-w-7xl mx-auto flex flex-wrap justify-between items-center gap-3">
+      <div class="text-amber-200" data-i18n-html="pending_owner_banner_html">
+        <i class="fa-solid fa-crown text-amber-400 mr-1.5"></i><strong>Undangan Transfer Ownership (2-Step):</strong> Wallet Anda ditetapkan sebagai calon Owner Platform IvanGuard V7.0.
+      </div>
+      <button onclick="acceptPlatformOwnershipTx()" class="px-3.5 py-1.5 bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold rounded-lg text-xs shadow">
+        <i class="fa-solid fa-check-double mr-1"></i><span data-i18n="accept_ownership_btn">Terima Ownership Sekarang</span>
+      </button>
+    </div>
+  </div>
+
+  <main class="max-w-7xl mx-auto p-4 sm:p-6">
+    <!-- 4. PANEL OWNER CONTRACT -->
+    <section id="viewOwner" class="space-y-6">
+      <div class="bg-gradient-to-r from-amber-500/20 to-slate-900 border border-amber-500/40 p-5 rounded-2xl flex flex-wrap justify-between items-center gap-4">
+        <div>
+          <span class="text-[10px] uppercase bg-amber-400 text-slate-950 px-2 py-0.5 rounded font-bold" data-i18n="owner_badge_super">Super Admin SaaS V7.0</span>
+          <h2 class="text-xl font-bold text-white mt-1"><i class="fa-solid fa-crown text-amber-400 mr-2"></i><span data-i18n="owner_heading">Panel Owner Contract IvanGuard</span></h2>
+          <p class="text-xs text-slate-300" data-i18n="owner_sub">Biaya jasa 0%–10% • Pull-Payment Anti-DoS • Escrow PT Terisolasi</p>
+        </div>
+        <div class="flex flex-wrap gap-3">
+          <div class="bg-slate-900/90 px-4 py-2 rounded-xl border border-slate-700">
+            <span class="text-[10px] text-slate-400 block" data-i18n="owner_stat_companies">Perusahaan Terdaftar</span>
+            <span class="text-base font-bold font-mono text-white" id="lblOwnerCompCount">0 Perusahaan</span>
+          </div>
+          <div class="bg-slate-900/90 px-4 py-2 rounded-xl border border-slate-700">
+            <span class="text-[10px] text-slate-400 block" data-i18n="owner_stat_active_fee">Komisi Aktif</span>
+            <span class="text-base font-bold font-mono text-amber-400" id="lblOwnerActiveFee">2.0%</span>
+          </div>
+          <div class="bg-slate-900/90 px-4 py-2 rounded-xl border border-emerald-500/40">
+            <span class="text-[10px] text-emerald-400 block" data-i18n="owner_stat_withdrawable">Komisi Siap Tarik</span>
+            <span class="text-base font-bold font-mono text-emerald-400" id="lblOwnerFeeBalance">0.0000 SHIDO</span>
+          </div>
+          <div class="bg-slate-900/90 px-4 py-2 rounded-xl border border-slate-700">
+            <span class="text-[10px] text-slate-400 block" data-i18n="owner_stat_revenue">Total Komisi Kumulatif</span>
+            <span class="text-base font-bold font-mono text-sky-400" id="lblOwnerRevenue">0.0000 SHIDO</span>
+          </div>
+        </div>
+      </div>
+
+      <div id="boxOwnerQuotaAlert" class="hidden rounded-2xl border p-4 flex flex-wrap items-center justify-between gap-3 text-xs shadow-lg">
+        <div class="flex items-start gap-3 min-w-0 flex-1">
+          <i id="iconOwnerQuotaAlert" class="fa-solid fa-triangle-exclamation text-base mt-0.5 shrink-0"></i>
+          <div class="min-w-0 space-y-0.5">
+            <p id="lblOwnerQuotaAlertTitle" class="font-bold text-white leading-snug"></p>
+            <p id="lblOwnerQuotaAlertMsg" class="text-[11px] text-slate-200/90 leading-relaxed break-words"></p>
+          </div>
+        </div>
+        <button type="button" onclick="ownerTestPlatformIndexer()" class="px-3 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-sky-300 font-bold text-[11px] shrink-0 transition"><i class="fa-solid fa-rotate mr-1"></i><span data-i18n="owner_quota_refresh_btn">Muat Ulang Kuota</span></button>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="bg-shido-card p-6 rounded-2xl border border-slate-800 space-y-5">
+          <div class="space-y-3">
+            <h3 class="font-bold text-sm text-emerald-400"><i class="fa-solid fa-vault mr-1.5"></i><span data-i18n="owner_withdraw_title">Tarik Komisi Platform (Pull-Payment)</span></h3>
+            <p class="text-[11px] text-slate-400"><span data-i18n="owner_withdraw_desc_pre">Escrow tangki gas PT (</span><span class="font-mono text-white" id="lblOwnerEscrowTotal">0.0000 SHIDO</span><span data-i18n="owner_withdraw_desc_post">) terkunci terpisah dan tidak pernah bisa ditarik Owner.</span></p>
+            <button onclick="ownerWithdrawPlatformFees()" class="w-full py-2.5 bg-shido-500 hover:bg-emerald-400 text-shido-dark font-bold rounded-xl text-xs shadow">
+              <i class="fa-solid fa-money-bill-transfer mr-1.5"></i><span data-i18n="owner_withdraw_btn">Tarik Seluruh Komisi Siap Tarik</span>
+            </button>
+          </div>
+
+          <div class="pt-4 border-t border-slate-800 space-y-3">
+            <h3 class="font-bold text-sm text-amber-400"><i class="fa-solid fa-sliders mr-1.5"></i><span data-i18n="owner_fee_title">Atur Biaya Jasa Aplikasi (0% – 10%)</span></h3>
+            <div class="bg-slate-900 p-4 rounded-xl border border-slate-800 space-y-2">
+              <div class="flex justify-between text-xs">
+                <span data-i18n="owner_fee_pct_label">Persentase Komisi:</span>
+                <strong class="font-mono text-amber-400" id="lblSliderFeeVal">2% (200 BPS)</strong>
+              </div>
+              <input type="range" id="sliderPlatformFee" min="0" max="10" step="0.5" value="2" oninput="previewOwnerFee(this.value)" class="w-full accent-amber-400 cursor-pointer">
+            </div>
+            <button onclick="saveOwnerFee()" data-i18n="owner_fee_save_btn" class="w-full py-2.5 bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold rounded-xl text-xs shadow">Simpan Komisi</button>
+          </div>
+
+          <div class="pt-4 border-t border-slate-800 space-y-2">
+            <h4 class="font-bold text-xs text-sky-400"><i class="fa-solid fa-key mr-1"></i><span data-i18n="owner_transfer_title">2-Step Transfer Ownership</span></h4>
+            <p class="text-[11px] text-slate-400"><span data-i18n="owner_active_owner_label">Owner Aktif:</span> <span class="font-mono text-emerald-400 break-all" id="lblCurrentOwnerAddr">...</span></p>
+            <div id="boxPendingOwnerInfo" class="hidden bg-amber-500/10 border border-amber-500/30 p-2.5 rounded-xl text-[11px] space-y-2">
+              <p class="text-amber-300"><span data-i18n="owner_pending_owner_label">Calon Owner Tertunda:</span><br><span class="font-mono text-white break-all" id="lblPendingOwnerAddr">-</span></p>
+              <button onclick="ownerCancelPendingOwnership()" data-i18n="owner_cancel_transfer_btn" class="w-full py-1.5 bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/40 rounded-lg text-[11px] font-bold">Batalkan Transfer Tertunda</button>
+            </div>
+            <div class="flex gap-2">
+              <input type="text" id="inputNewPlatformOwner" data-i18n-placeholder="owner_new_owner_ph" placeholder="0xCalonOwnerBaru..." class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs font-mono">
+              <button onclick="ownerTransferPlatformOwnership()" data-i18n="owner_propose_btn" class="px-3.5 py-2 bg-sky-400 hover:bg-sky-300 text-slate-950 font-bold rounded-xl text-xs shrink-0">Ajukan</button>
+            </div>
+          </div>
+
+          <div class="pt-4 border-t border-slate-800 space-y-2.5">
+            <h4 class="font-bold text-xs text-amber-400"><i class="fa-solid fa-gauge-high mr-1.5"></i><span data-i18n="owner_tail_title">Kalibrasi Akurasi Refund Gas (Tail Gas)</span></h4>
+            <p class="text-[11px] text-slate-400 leading-relaxed" data-i18n="owner_tail_desc">Menyesuaikan overhead ekor agar refund dari tangki gas PT akurat ~100% (tidak memotong saldo satpam).</p>
+            <p class="text-[11px] font-mono text-slate-300" id="lblOwnerTailGasCurrent">-</p>
+            <div class="grid grid-cols-2 gap-2 text-xs">
+              <div>
+                <label for="inputOwnerOnlineTailGas" class="text-[10px] text-slate-400 block mb-1" data-i18n="owner_tail_online_lbl">Online Tail Gas</label>
+                <input type="number" id="inputOwnerOnlineTailGas" min="0" max="30000" step="10" value="19310" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-xs font-mono text-white">
+              </div>
+              <div>
+                <label for="inputOwnerBatchTailGas" class="text-[10px] text-slate-400 block mb-1" data-i18n="owner_tail_batch_lbl">Batch Tail Gas</label>
+                <input type="number" id="inputOwnerBatchTailGas" min="0" max="30000" step="10" value="17650" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-xs font-mono text-white">
+              </div>
+            </div>
+            <div class="flex gap-2">
+              <button type="button" onclick="ownerUseRecommendedTailGas()" data-i18n="owner_tail_rec_btn" class="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 font-semibold rounded-xl text-[11px] shrink-0 transition">Preset 19.31k / 17.65k</button>
+              <button type="button" id="btnOwnerSaveTailGas" onclick="ownerSaveRefundTailGas()" data-i18n="owner_tail_save_btn" class="flex-1 py-2 bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold rounded-xl text-xs transition">Simpan Kalibrasi</button>
+            </div>
+          </div>
+
+          <div class="pt-4 border-t border-slate-800 space-y-2.5">
+            <h4 class="font-bold text-xs text-emerald-400"><i class="fa-solid fa-sliders mr-1.5"></i><span data-i18n="owner_proto_title">Mode Protokol Kontrak (V6 ↔ V7)</span></h4>
+            <p class="text-[11px] text-slate-400 leading-relaxed" data-i18n="owner_proto_desc">Mode 0 menjaga V6 tetap aktif sampai Cloudflare Worker siap ke V7. Aktifkan Mode 2 saat beralih penuh ke jalur hemat gas V7.</p>
+            <p class="text-[11px] font-mono text-slate-300" id="lblOwnerProtocolModeCurrent">-</p>
+            <select id="selectOwnerProtocolMode" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white">
+              <option value="0" data-i18n="owner_proto_opt_0">0 — Dual Mode (V6 Legacy + V7 Compact)</option>
+              <option value="1" data-i18n="owner_proto_opt_1">1 — V6 Legacy Only (Tolak Tap V7)</option>
+              <option value="2" data-i18n="owner_proto_opt_2">2 — V7 Compact Only (Kunci V6, Hemat Gas)</option>
+            </select>
+            <button type="button" id="btnOwnerSaveProtocolMode" onclick="ownerSaveProtocolMode()" data-i18n="owner_proto_save_btn" class="w-full py-2 bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-500/40 font-bold rounded-xl text-xs transition">Simpan Mode Protokol</button>
+          </div>
+
+          <div class="pt-4 border-t border-slate-800 space-y-2.5">
+            <h4 class="font-bold text-xs text-emerald-400"><i class="fa-solid fa-database mr-1.5"></i><span data-i18n="owner_indexer_title">Sumber Indexer Platform (Cloudflare D1)</span></h4>
+            <p class="text-[11px] text-slate-400" data-i18n="owner_indexer_desc">Menampung arsip 10 tahun untuk seluruh perusahaan terdaftar (0 gas fee, tanpa batas RPC).</p>
+            <input type="url" id="inputOwnerIndexerUrl" data-i18n-placeholder="owner_indexer_ph" placeholder="https://myivan.mithaembem12.workers.dev/logs" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs font-mono text-white placeholder:text-slate-500">
+            <div class="flex gap-2">
+              <button type="button" onclick="ownerSavePlatformIndexerUrl()" data-i18n="owner_indexer_save" class="flex-1 py-2 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 font-bold rounded-xl text-xs transition">Simpan Indexer</button>
+              <button type="button" id="btnOwnerTestIndexer" onclick="ownerTestPlatformIndexer()" data-i18n="owner_indexer_test" class="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 font-bold rounded-xl text-xs shrink-0 transition">Tes Koneksi</button>
+            </div>
+            <p id="lblOwnerIndexerStatus" class="text-[11px] font-mono text-slate-400 break-all">-</p>
+            <div id="boxOwnerIndexerQuota" class="bg-slate-900/90 border border-slate-800 rounded-xl p-3 space-y-2.5 text-[11px]">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-semibold text-slate-200"><i class="fa-solid fa-chart-pie text-emerald-400 mr-1.5"></i><span data-i18n="owner_quota_card_title">Monitor Limit Cloudflare Gratis</span></span>
+                <span id="badgeOwnerQuotaHealth" class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-slate-800 text-slate-300">-</span>
+              </div>
+              <div class="space-y-1">
+                <div class="flex justify-between gap-2 text-[11px]">
+                  <span class="text-slate-400" data-i18n="owner_quota_storage_lbl">Kapasitas DB D1 (500 MB)</span>
+                  <span id="lblOwnerQuotaStorageVal" class="font-mono text-emerald-400 font-bold tabular-nums text-right">-</span>
+                </div>
+                <div class="w-full h-2 rounded-full bg-slate-950 border border-slate-800 overflow-hidden">
+                  <div id="barOwnerQuotaStorage" class="h-full bg-emerald-400 transition-all duration-300" style="width:0%"></div>
+                </div>
+                <p id="lblOwnerQuotaStorageSub" class="text-[10px] text-slate-400 leading-snug">-</p>
+              </div>
+              <div id="boxOwnerQuotaDailyMetrics" class="pt-2 border-t border-slate-800/80 space-y-2">
+                <div class="space-y-1">
+                  <div class="flex justify-between gap-2 text-[10px]">
+                    <span class="text-slate-400" data-i18n="owner_quota_req_lbl">Request Harian (100rb/hr)</span>
+                    <span id="lblOwnerQuotaReqVal" class="font-mono text-slate-300 tabular-nums text-right">-</span>
+                  </div>
+                  <div class="w-full h-1.5 rounded-full bg-slate-950 border border-slate-800 overflow-hidden">
+                    <div id="barOwnerQuotaReq" class="h-full bg-sky-400 transition-all duration-300" style="width:0%"></div>
+                  </div>
+                </div>
+                <div class="grid grid-cols-2 gap-2 text-[10px]">
+                  <div class="bg-slate-950/70 border border-slate-800 rounded-lg p-2 space-y-1">
+                    <span class="text-slate-400 block truncate" data-i18n="owner_quota_read_lbl">Baca D1 (5jt/hr)</span>
+                    <span id="lblOwnerQuotaReadVal" class="font-mono font-semibold text-slate-200 tabular-nums block">-</span>
+                  </div>
+                  <div class="bg-slate-950/70 border border-slate-800 rounded-lg p-2 space-y-1">
+                    <span class="text-slate-400 block truncate" data-i18n="owner_quota_write_lbl">Tulis D1 (100rb/hr)</span>
+                    <span id="lblOwnerQuotaWriteVal" class="font-mono font-semibold text-slate-200 tabular-nums block">-</span>
+                  </div>
+                </div>
+                <p id="lblOwnerQuotaDailyNote" class="text-[10px] text-slate-400 leading-snug"></p>
+              </div>
+            </div>
+          </div>
+
+          <div class="pt-4 border-t border-slate-800 space-y-2.5">
+            <h4 class="font-bold text-xs text-sky-400"><i class="fa-solid fa-server mr-1.5"></i><span data-i18n="owner_rpc_title">Dedicated Shido RPC (Opsional)</span></h4>
+            <p class="text-[11px] text-slate-400" data-i18n="owner_rpc_desc">Kosongkan untuk rotasi otomatis 3 RPC publik gratis. Isi jika memakai node Shido pribadi/berbayar atau parameter ?rpc=.</p>
+            <input type="url" id="inputOwnerRpcUrl" data-i18n-placeholder="owner_rpc_ph" placeholder="https://evm.shidoscan.net" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs font-mono text-white placeholder:text-slate-500">
+            <div class="flex gap-2">
+              <button type="button" onclick="ownerSavePlatformRpcUrl()" data-i18n="owner_rpc_save" class="flex-1 py-2 bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-500/40 font-bold rounded-xl text-xs transition">Simpan RPC</button>
+              <button type="button" id="btnOwnerTestRpc" onclick="ownerTestPlatformRpc()" data-i18n="owner_rpc_test" class="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 font-bold rounded-xl text-xs shrink-0 transition">Tes RPC</button>
+            </div>
+            <p id="lblOwnerRpcStatus" class="text-[11px] font-mono text-slate-400 break-all">-</p>
+          </div>
+        </div>
+
+        <div class="bg-shido-card p-6 rounded-2xl border border-slate-800 lg:col-span-2 space-y-3">
+          <h3 class="font-bold text-sm text-white" data-i18n="owner_clients_title">Daftar Perusahaan Klien (On-Chain)</h3>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="border-b border-slate-800 text-slate-400">
+                <tr>
+                  <th class="py-2.5 px-3" data-i18n="owner_th_company">ID &amp; Nama Perusahaan</th>
+                  <th class="py-2.5 px-3" data-i18n="owner_th_wallet">Wallet Admin (Terikat)</th>
+                  <th class="py-2.5 px-3" data-i18n="owner_th_shift">Pola Shift</th>
+                  <th class="py-2.5 px-3" data-i18n="owner_th_gas">Tangki Gas PT</th>
+                  <th class="py-2.5 px-3 text-right" data-i18n="owner_th_action">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="ownerCompaniesTable" class="divide-y divide-slate-800/60"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="./ivanguard-i18n.js?v=7.0"></script>
+  <script src="./ivanguard-i18n-owner.js?v=7.0"></script>
+  <script src="./ivanguard-core.js?v=7.0"></script>
+  <script src="./ivanguard-owner.js?v=7.0"></script>
+</body>
+</html>
