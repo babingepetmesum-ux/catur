@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ShidoChess — Arena Catur HTML/JS &amp; Turnamen Shido Network</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23161920'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-size='40' fill='%23fbbf24'%3E%E2%99%9E%3C/text%3E%3C/svg%3E" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+  <link rel="stylesheet" href="styles.css?v=3d16" />
+</head>
+<body>
+  <!-- Top Header -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon" aria-hidden="true">♞</div>
+      <div>
+        <div class="brand-title">ShidoChess</div>
+        <div class="brand-sub">HTML &amp; JS Arena • Off-Chain Kasual &amp; On-Chain Shido</div>
+      </div>
+    </div>
+
+    <nav class="mode-nav" aria-label="Pilih Mode Permainan">
+      <button class="nav-btn active" data-tab="ai">
+        <span>🤖</span> vs Komputer
+      </button>
+      <button class="nav-btn" data-tab="casual">
+        <span>👥</span> vs Manusia
+      </button>
+      <button class="nav-btn" data-tab="tournament">
+        <span>🏆</span> Kejuaraan Shido
+      </button>
+      <button class="nav-btn" data-tab="audit">
+        <span>🛡️</span> Audit Anti-Cheat
+      </button>
+    </nav>
+
+    <div class="topbar-actions">
+      <select id="pieceThemeSelect" class="theme-select" title="Pilih Tema Bidak">
+        <option value="fantasy" selected>🦁 Bidak Fantasi 9-Sudut (3D)</option>
+        <option value="gibran">👑 Skin Gibran (9-Sudut 3D)</option>
+        <option value="satpam">👮 Satpam vs Maling (9-Sudut)</option>
+        <option value="beladiri">🥋 Bela Diri MMA vs Silat</option>
+        <option value="kerajaan">🏰 Kerajaan Eropa vs Arab</option>
+        <option value="religisains">⚛️ Religi vs Sains</option>
+        <option value="elfdevil">🧝 Elf vs Devil</option>
+        <option value="sculpted">🗿 Patung Poligonal 3D</option>
+        <option value="classic">♟️ Klasik Staunton 3D</option>
+      </select>
+      <button id="btnSoundToggle" class="icon-btn" title="Aktifkan/Matikan Suara">🔊</button>
+      <button id="btnFullscreen" class="icon-btn" title="Mode Layar Penuh">⛶</button>
+      <button id="btnToggleDrawer" class="btn btn-secondary btn-sm hidden" title="Buka/Tutup Panel Samping">☰ Panel</button>
+      <button id="btnWalletHeader" class="wallet-pill">
+        <span class="dot offline" id="walletDot"></span>
+        <span id="walletHeaderLabel">Hubungkan Shido</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Protocol Warning Banner (when opened via file://) -->
+  <div id="protocolNotice" class="protocol-notice hidden">
+    <span>⚠️ Dibuka lewat <code>file://</code> — mode AI &amp; Lokal berjalan normal, namun MetaMask/WebRTC butuh server lokal. Jalankan <code>jalankan-server.bat</code> untuk membuka di <code>http://localhost:8787</code>.</span>
+    <button id="btnDismissProtocol" class="btn-mini">Tutup</button>
+  </div>
+
+  <!-- Main Workspace -->
+  <main class="arena-layout" id="mainArena">
+    <!-- Left Column: Chessboard + Player Info -->
+    <section class="board-column">
+      <!-- Top Player (Opponent) -->
+      <div class="player-bar" id="topPlayerBar">
+        <div class="player-meta">
+          <div class="player-avatar" id="topAvatar">♟</div>
+          <div>
+            <div class="player-name" id="topPlayerName">Komputer (Menengah)</div>
+            <div class="player-sub" id="topPlayerSub">Hitam • Tanpa Shido</div>
+          </div>
+        </div>
+        <div class="captured-row" id="topCaptured"></div>
+        <div class="clock-box" id="topClock">∞</div>
+      </div>
+
+      <!-- 3D Tabletop Viewport -->
+      <div class="board-viewport" id="boardViewport">
+        <div id="threeCanvasMount" class="three-canvas-mount" aria-label="Papan Catur 3D"></div>
+        <div class="board-perspective hidden" id="boardPerspective">
+          <div class="board-3d-frame" id="board3dFrame">
+            <div class="board-shadow-plate" aria-hidden="true"></div>
+            <div class="board-wall wall-bottom" aria-hidden="true"></div>
+            <div class="board-wall wall-top" aria-hidden="true"></div>
+            <div class="board-wall wall-left" aria-hidden="true"></div>
+            <div class="board-wall wall-right" aria-hidden="true"></div>
+
+            <div class="wood-rim wood-rim-top" id="rimFilesTop" aria-hidden="true"></div>
+            <div class="wood-rim wood-rim-bottom" id="rimFilesBottom" aria-hidden="true"></div>
+            <div class="wood-rim wood-rim-left" id="rimRanksLeft" aria-hidden="true"></div>
+            <div class="wood-rim wood-rim-right" id="rimRanksRight" aria-hidden="true"></div>
+
+            <div id="chessboard" class="chessboard" role="grid" aria-label="Papan Catur"></div>
+          </div>
+        </div>
+        <div id="boardOverlayStatus" class="board-overlay hidden"></div>
+        <div class="camera-hint-pill" id="cameraHintPill">🖱️ Seret putar 360° • Klik kanan geser • Scroll zoom</div>
+        <div id="fullscreenExitBar" class="fs-floating-bar hidden">
+          <button id="btnFsUndo" class="fs-pill-btn" type="button" title="Batalkan langkah terakhir">↩ Undo</button>
+          <button id="btnFsRestart" class="fs-pill-btn" type="button" title="Mulai ulang permainan">🔄 Restart</button>
+          <button id="btnFsToggleDrawer" class="fs-pill-btn" type="button">☰ Menu</button>
+          <button id="btnFsExit" class="fs-pill-btn" type="button">✕ Keluar Fullscreen</button>
+        </div>
+      </div>
+
+      <!-- Camera Angle & Position Controls -->
+      <div class="camera-bar" id="cameraBar">
+        <div class="camera-presets">
+          <button class="cam-preset-btn" data-cam="flat" type="button">📐 2D Datar</button>
+          <button class="cam-preset-btn" data-cam="classic3d" type="button">♟️ 3D Lurus</button>
+          <button class="cam-preset-btn active" data-cam="fantasy34" type="button">✨ Sudut 3/4</button>
+          <button class="cam-preset-btn" id="btnToggleOrbitMode" type="button">✋ Geser Bebas</button>
+        </div>
+        <div class="camera-sliders">
+          <label class="cam-slider-label">
+            <span>Miring <strong id="valTilt">48°</strong></span>
+            <input type="range" id="rangeTilt" min="0" max="62" value="48" />
+          </label>
+          <label class="cam-slider-label">
+            <span>Putar <strong id="valYaw">34°</strong></span>
+            <input type="range" id="rangeYaw" min="-180" max="180" value="34" />
+          </label>
+          <label class="cam-slider-label">
+            <span>Zoom <strong id="valZoom">90%</strong></span>
+            <input type="range" id="rangeZoom" min="70" max="130" value="90" />
+          </label>
+        </div>
+      </div>
+
+      <!-- Bottom Player (Self) -->
+      <div class="player-bar" id="bottomPlayerBar">
+        <div class="player-meta">
+          <div class="player-avatar self" id="bottomAvatar">♙</div>
+          <div>
+            <div class="player-name" id="bottomPlayerName">Anda</div>
+            <div class="player-sub" id="bottomPlayerSub">Putih • Siap Bermain</div>
+          </div>
+        </div>
+        <div class="captured-row" id="bottomCaptured"></div>
+        <div class="clock-box" id="bottomClock">∞</div>
+      </div>
+
+      <!-- Quick Board Controls -->
+      <div class="board-toolbar">
+        <button id="btnFlipBoard" class="btn btn-secondary">⇅ Putar Papan</button>
+        <button id="btnBoardFullscreen" class="btn btn-secondary">⛶ Layar Penuh</button>
+        <button id="btnUndo" class="btn btn-secondary">↩ Undo</button>
+        <button id="btnOfferDraw" class="btn btn-secondary hidden">🤝 Ajak Remis</button>
+        <button id="btnResign" class="btn btn-danger hidden">🏳️ Menyerah</button>
+        <button id="btnCopyPgn" class="btn btn-secondary">📋 Salin PGN</button>
+      </div>
+    </section>
+
+    <!-- Right Column: Controls, Modes & Move History -->
+    <aside class="side-column">
+      <!-- Live Anti-Cheat Strip (Active in Tournament Mode) -->
+      <div id="antiCheatBanner" class="anticheat-strip hidden">
+        <div class="ac-head">
+          <span>🛡️ Pengawasan Anti-Cheat Aktif</span>
+          <span class="ac-badge" id="acRiskBadge">Aman</span>
+        </div>
+        <div class="ac-metrics">
+          <span>Pindah Tab: <strong id="acTabCount">0</strong></span>
+          <span>Rata-rata Berpikir: <strong id="acAvgTime">0.0s</strong></span>
+          <span>PGN Terkunci: <strong id="acLockState">Ya</strong></span>
+        </div>
+      </div>
+
+      <!-- TAB 1: VS KOMPUTER -->
+      <div class="panel-tab" id="tab-ai">
+        <div class="card">
+          <div class="card-header">
+            <h2>🤖 Lawan Komputer (AI)</h2>
+            <span class="tag tag-neutral">Tanpa Shido</span>
+          </div>
+          <p class="muted">Bermain offline langsung di browser menggunakan engine Alpha-Beta + Piece-Square Tables.</p>
+
+          <div class="form-grid">
+            <label class="field">
+              <span>Tingkat Kesulitan</span>
+              <select id="aiDifficulty">
+                <option value="1">Mudah (Pemula)</option>
+                <option value="2" selected>Menengah (Klub)</option>
+                <option value="3">Sulit (Taktikal)</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Main Sebagai</span>
+              <select id="aiPlayerColor">
+                <option value="w" selected>Putih (Jalan Duluan)</option>
+                <option value="b">Hitam</option>
+                <option value="random">Acak</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Kontrol Waktu</span>
+              <select id="aiTimeControl">
+                <option value="0|0" selected>Tanpa Jam (Santai)</option>
+                <option value="180|2">Blitz 3+2</option>
+                <option value="300|0">Blitz 5+0</option>
+                <option value="600|0">Rapid 10+0</option>
+              </select>
+            </label>
+          </div>
+
+          <button id="btnStartAi" class="btn btn-primary btn-full">Mulai Game vs Komputer</button>
+        </div>
+      </div>
+
+      <!-- TAB 2: VS MANUSIA (KASUAL) -->
+      <div class="panel-tab hidden" id="tab-casual">
+        <div class="card">
+          <div class="card-header">
+            <h2>👥 Lawan Manusia (Kasual)</h2>
+            <span class="tag tag-neutral">Tanpa Shido</span>
+          </div>
+
+          <div class="subtabs">
+            <button class="subtab-btn active" data-casual="local">Lokal (1 Perangkat)</button>
+            <button class="subtab-btn" data-casual="p2p">Online P2P (Link Undangan)</button>
+          </div>
+
+          <!-- Sub-panel Local Pass & Play -->
+          <div id="casualLocalPanel">
+            <p class="muted">Main berdua secara bergantian di satu layar (HP atau Laptop).</p>
+            <div class="form-grid">
+              <label class="field">
+                <span>Kontrol Waktu</span>
+                <select id="localTimeControl">
+                  <option value="0|0" selected>Tanpa Jam</option>
+                  <option value="180|2">Blitz 3+2</option>
+                  <option value="300|3">Blitz 5+3</option>
+                  <option value="600|0">Rapid 10+0</option>
+                </select>
+              </label>
+              <label class="checkbox-field">
+                <input type="checkbox" id="localAutoFlip" checked />
+                <span>Putar papan otomatis setiap giliran</span>
+              </label>
+            </div>
+            <button id="btnStartLocal" class="btn btn-primary btn-full">Mulai Pass &amp; Play</button>
+          </div>
+
+          <!-- Sub-panel Online P2P (Trystero) -->
+          <div id="casualP2pPanel" class="hidden">
+            <p class="muted">Terhubung langsung browser-ke-browser (WebRTC serverless via Nostr relay). Tidak perlu server atau blockchain.</p>
+            <div class="form-grid">
+              <label class="field">
+                <span>Nama Anda</span>
+                <input type="text" id="p2pDisplayName" placeholder="Misal: Andi" maxlength="20" value="Pemain" />
+              </label>
+              <label class="field">
+                <span>Kode Room</span>
+                <div class="inline-input">
+                  <input type="text" id="p2pRoomInput" placeholder="Masukkan / buat kode room" maxlength="24" />
+                  <button id="btnGenRoom" class="btn btn-secondary" type="button">Acak</button>
+                </div>
+              </label>
+              <label class="field">
+                <span>Kontrol Waktu (Host)</span>
+                <select id="p2pTimeControl">
+                  <option value="300|0" selected>Blitz 5+0</option>
+                  <option value="180|2">Blitz 3+2</option>
+                  <option value="600|0">Rapid 10+0</option>
+                  <option value="0|0">Tanpa Jam</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="btn-row">
+              <button id="btnHostP2p" class="btn btn-primary">Buat &amp; Masuk Room</button>
+              <button id="btnCopyInvite" class="btn btn-secondary" disabled>🔗 Salin Link Undangan</button>
+            </div>
+
+            <div class="p2p-status-box" id="p2pStatusBox">
+              Status: Belum terhubung ke room.
+            </div>
+
+            <!-- Casual P2P Chat & Quick Emotes -->
+            <div id="p2pChatBox" class="chat-box hidden">
+              <div class="chat-log" id="p2pChatLog"></div>
+              <div class="emote-row">
+                <button class="emote-btn" data-emote="👋 Halo!">👋</button>
+                <button class="emote-btn" data-emote="👏 Langkah bagus!">👏</button>
+                <button class="emote-btn" data-emote="🤔 Hmm...">🤔</button>
+                <button class="emote-btn" data-emote="🤝 Good game!">🤝</button>
+              </div>
+              <form id="p2pChatForm" class="inline-input">
+                <input type="text" id="p2pChatInput" placeholder="Kirim pesan ke lawan..." maxlength="120" />
+                <button class="btn btn-secondary" type="submit">Kirim</button>
+              </form>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: KEJUARAAN SHIDO NETWORK -->
+      <div class="panel-tab hidden" id="tab-tournament">
+        <div class="card">
+          <div class="card-header">
+            <h2>🏆 Kejuaraan Shido Network</h2>
+            <span class="tag tag-gold">On-Chain Shido</span>
+          </div>
+
+          <!-- Shido Network Selector & Connection -->
+          <div class="shido-box">
+            <label class="field">
+              <span>Jaringan Shido</span>
+              <select id="shidoNetworkSelect">
+                <option value="mainnet" selected>Shido Mainnet (Chain 9008)</option>
+                <option value="testnet">Shido Testnet (Chain 9007)</option>
+              </select>
+            </label>
+
+            <div id="onchainConfigBox">
+              <label class="field">
+                <span>Alamat Smart Contract (<code>ShidoChessTournament.sol</code>)</span>
+                <div class="inline-input">
+                  <input type="text" id="contractAddressInput" placeholder="0x... (paste alamat hasil deploy Remix)" />
+                  <button id="btnSaveContract" class="btn btn-secondary" type="button">Simpan</button>
+                </div>
+              </label>
+              <div class="wallet-info-row">
+                <span id="walletNetworkInfo">Wallet: Belum terhubung</span>
+                <div class="btn-row-tight">
+                  <button id="btnConnectWallet" class="btn btn-primary btn-sm">Hubungkan Wallet</button>
+                  <button id="btnSwitchShido" class="btn btn-secondary btn-sm">Switch ke Shido</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Create Tournament -->
+          <details class="accordion" open>
+            <summary>+ Buat Pertandingan / Turnamen Baru</summary>
+            <div class="accordion-body">
+              <div class="form-grid">
+                <label class="field">
+                  <span>Nama Kejuaraan</span>
+                  <input type="text" id="tourneyTitle" value="Shido Blitz Cup #1" maxlength="60" />
+                </label>
+                <div class="form-row-2">
+                  <label class="field">
+                    <span>Biaya Daftar (SHIDO)</span>
+                    <input type="number" id="tourneyFee" value="1" min="0" step="0.1" />
+                  </label>
+                  <label class="field">
+                    <span>Format Peserta</span>
+                    <select id="tourneyPlayers">
+                      <option value="2" selected>1v1 Duel (2 Pemain)</option>
+                      <option value="4">Knockout (4 Pemain)</option>
+                      <option value="8">Knockout (8 Pemain)</option>
+                    </select>
+                  </label>
+                </div>
+                <div class="form-row-2">
+                  <label class="field">
+                    <span>Kontrol Waktu</span>
+                    <select id="tourneyTimeControl">
+                      <option value="180|2" selected>Blitz 3+2 (Anti-Cheat Ketat)</option>
+                      <option value="300|0">Blitz 5+0</option>
+                      <option value="600|0">Rapid 10+0</option>
+                    </select>
+                  </label>
+                  <label class="field">
+                    <span>Audit Window (Jeda Klaim)</span>
+                    <select id="tourneyAuditSec">
+                      <option value="300">5 Menit</option>
+                      <option value="1800" selected>30 Menit</option>
+                      <option value="86400">24 Jam</option>
+                    </select>
+                  </label>
+                </div>
+                <label class="field">
+                  <span>Alamat Arbiter Netral (Opsional — tidak boleh ikut main)</span>
+                  <input type="text" id="tourneyArbiter" placeholder="0x... (kosong = pembuat jadi arbiter &amp; tidak ikut main)" maxlength="42" />
+                </label>
+              </div>
+              <button id="btnCreateTourney" class="btn btn-gold btn-full">Buat Turnamen &amp; Kunci Escrow</button>
+            </div>
+          </details>
+
+          <!-- Tournament List -->
+          <div class="tourney-list-header">
+            <h3>Daftar Kejuaraan</h3>
+            <button id="btnRefreshTourneys" class="btn-mini">↻ Muat Ulang</button>
+          </div>
+          <div id="tournamentList" class="tournament-list"></div>
+        </div>
+      </div>
+
+      <!-- TAB 4: AUDIT ANTI-CHEAT -->
+      <div class="panel-tab hidden" id="tab-audit">
+        <div class="card">
+          <div class="card-header">
+            <h2>🛡️ Pemeriksa Anti-Cheat &amp; PGN</h2>
+            <span class="tag tag-emerald">Panitia / Arbiter</span>
+          </div>
+          <p class="muted">
+            Tempelkan JSON Telemetri dari pertandingan kejuaraan (atau muat hasil pertandingan terakhir) untuk menganalisis pola pindah tab, standar deviasi waktu berpikir, dan kecurigaan bot/engine.
+          </p>
+
+          <div class="btn-row" style="margin-top: 10px;">
+            <button id="btnLoadLastTelemetry" class="btn btn-secondary">Muat Laga Terakhir</button>
+            <button id="btnRunAudit" class="btn btn-primary">Analisis Sekarang</button>
+          </div>
+
+          <label class="field" style="margin-top: 10px;">
+            <span>Bundle JSON Telemetri / PGN</span>
+            <textarea id="auditInputArea" rows="6" placeholder='{"pgn": "...", "telemetry": {...}}'></textarea>
+          </label>
+
+          <div id="auditReportBox" class="audit-report hidden"></div>
+        </div>
+      </div>
+
+      <!-- Shared Move History & Game Status Card -->
+      <div class="card move-card">
+        <div class="card-header">
+          <h3>Notasi Langkah</h3>
+          <span id="gameStatusBadge" class="status-pill">Siap</span>
+        </div>
+        <div id="moveList" class="move-list">
+          <div class="muted center-empty">Belum ada langkah.</div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Promotion Modal -->
+  <div id="promotionModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="Pilih Promosi Bidak">
+    <div class="modal-card compact">
+      <h3>Pilih Promosi Bidak</h3>
+      <div class="promo-choices" id="promoChoices"></div>
+    </div>
+  </div>
+
+  <!-- Game Over / Settlement Modal -->
+  <div id="gameOverModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="Hasil Pertandingan">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="gameOverTitle">Pertandingan Selesai</h3>
+        <button id="btnCloseGameOver" class="btn-mini">✕</button>
+      </div>
+      <p id="gameOverDesc" class="muted"></p>
+
+      <!-- Anti-Cheat Telemetry Export (for tournaments or review) -->
+      <div id="settlementBox" class="settlement-box hidden">
+        <div class="settlement-title">🔐 Pengesahan Kejuaraan Shido</div>
+        <div class="pgn-hash-row">
+          <span>SHA-256 PGN:</span>
+          <code id="settlementPgnHash">-</code>
+        </div>
+        <div class="btn-row" style="margin-top:10px;">
+          <button id="btnSignResult" class="btn btn-gold">✍️ Tanda Tangan Hasil (EIP-712)</button>
+          <button id="btnSubmitResult" class="btn btn-primary" disabled>⛓️ Kirim Hasil ke Shido</button>
+        </div>
+        <div id="settlementLog" class="muted small-note" style="margin-top:8px;"></div>
+      </div>
+
+      <div class="btn-row" style="margin-top: 14px;">
+        <button id="btnExportTelemetry" class="btn btn-secondary">📦 Salin Bundle Audit</button>
+        <button id="btnRematch" class="btn btn-primary">🔄 Main Lagi</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="toast-container"></div>
+
+  <!-- External ESM Libraries Loader (chess.js, ethers v6, Three.js 0.160, trystero v0.27) -->
+  <script type="module">
+    window.ShidoLibs = {
+      Chess: null,
+      ethers: null,
+      joinRoom: null,
+      Three: null,
+      ready: false,
+      threeReady: false,
+      error: null,
+      threeError: null
+    };
+
+    async function loadExternalLibs() {
+      const [coreRes, threeRes] = await Promise.allSettled([
+        Promise.all([
+          import("https://cdn.jsdelivr.net/npm/chess.js@1/+esm"),
+          import("https://cdn.jsdelivr.net/npm/ethers@6/+esm")
+        ]),
+        Promise.all([
+          import("three"),
+          import("three/addons/controls/OrbitControls.js"),
+          import("three/addons/loaders/GLTFLoader.js"),
+          import("three/addons/loaders/DRACOLoader.js"),
+          import("three/addons/environments/RoomEnvironment.js")
+        ])
+      ]);
+
+      if (coreRes.status === "fulfilled") {
+        const [{ Chess }, { ethers }] = coreRes.value;
+        window.ShidoLibs.Chess = Chess;
+        window.ShidoLibs.ethers = ethers;
+        window.ShidoLibs.ready = true;
+      } else {
+        console.error("Gagal memuat library CDN:", coreRes.reason);
+        window.ShidoLibs.error = coreRes.reason?.message || "Gagal memuat chess.js / ethers.js";
+      }
+
+      if (threeRes.status === "fulfilled") {
+        const [THREE, { OrbitControls }, { GLTFLoader }, { DRACOLoader }, { RoomEnvironment }] = threeRes.value;
+        window.ShidoLibs.Three = {
+          THREE,
+          OrbitControls,
+          GLTFLoader,
+          DRACOLoader,
+          RoomEnvironment
+        };
+        window.ShidoLibs.threeReady = true;
+      } else {
+        console.error("Gagal memuat Three.js CDN:", threeRes.reason);
+        window.ShidoLibs.threeError = threeRes.reason?.message || "Gagal memuat Three.js";
+      }
+
+      // Lazy/optional loader for Trystero P2P so offline modes still work if relay/CDN blocked
+      window.ShidoLibs.loadTrystero = async () => {
+        if (window.ShidoLibs.joinRoom) return window.ShidoLibs.joinRoom;
+        const mod = await import("https://cdn.jsdelivr.net/npm/trystero@0.27.0/+esm");
+        window.ShidoLibs.joinRoom = mod.joinRoom;
+        return mod.joinRoom;
+      };
+
+      window.dispatchEvent(new Event("shido-libs-ready"));
+      if (window.ShidoLibs.threeReady) {
+        window.dispatchEvent(new Event("shido-three-ready"));
+      }
+    }
+
+    loadExternalLibs();
+  </script>
+
+  <!-- Local Classic Scripts (compatible with both HTTP & file://) -->
+  <script defer src="js/pieces.js?v=3d27"></script>
+  <script defer src="js/pieces-3d.js?v=3d16"></script>
+  <script defer src="js/sound.js?v=3d16"></script>
+  <script defer src="js/animations.js?v=3d16"></script>
+  <script defer src="js/ai-engine.js?v=3d16"></script>
+  <script defer src="js/anticheat.js?v=3d16"></script>
+  <script defer src="js/p2p.js?v=3d16"></script>
+  <script defer src="js/shido-web3.js?v=3d27"></script>
+  <script defer src="js/board-3d.js?v=3d23"></script>
+  <script defer src="js/app.js?v=3d28"></script>
+</body>
+</html>
