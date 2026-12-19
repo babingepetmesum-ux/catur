@@ -15,7 +15,7 @@
       }
     }
   </script>
-  <link rel="stylesheet" href="styles.css?v=3d49" />
+  <link rel="stylesheet" href="styles.css?v=3d50" />
 </head>
 <body>
   <!-- Top Header -->
@@ -28,55 +28,59 @@
       </div>
     </div>
 
-    <nav class="mode-nav" aria-label="Pilih Mode Permainan">
+    <nav class="mode-nav" aria-label="Pilih Mode Permainan" data-i18n-aria="nav_aria">
       <button class="nav-btn active" data-tab="ai" type="button">
         <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 2v2M15 2v2M9 20v2M15 20v2M2 9h2M2 15h2M20 9h2M20 15h2"/></svg>
-        <span>Komputer</span>
+        <span data-i18n="nav_ai">Komputer</span>
       </button>
       <button class="nav-btn" data-tab="casual" type="button">
         <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-        <span>Manusia</span>
+        <span data-i18n="nav_casual">Manusia</span>
       </button>
       <button class="nav-btn" data-tab="tournament" type="button">
         <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
-        <span>Kejuaraan</span>
+        <span data-i18n="nav_tournament">Kejuaraan</span>
       </button>
       <button class="nav-btn" data-tab="audit" type="button">
         <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
-        <span>Audit</span>
+        <span data-i18n="nav_audit">Audit</span>
       </button>
     </nav>
 
     <div class="topbar-actions">
-      <select id="pieceThemeSelect" class="theme-select" title="Pilih Tema Bidak">
-        <option value="fantasy" selected>Skin: Fantasi 3D</option>
-        <option value="gibran">Skin: Gibran Solo</option>
-        <option value="satpam">Skin: Satpam vs Maling</option>
-        <option value="beladiri">Skin: MMA vs Silat</option>
-        <option value="kerajaan">Skin: Eropa vs Arab</option>
-        <option value="religisains">Skin: Religi vs Sains</option>
-        <option value="elfdevil">Skin: Elf vs Devil</option>
-        <option value="sculpted">Skin: Patung Poligonal</option>
-        <option value="classic">Skin: Klasik Staunton</option>
-        <option value="classic2d">Skin: Klasik 2D</option>
+      <select id="pieceThemeSelect" class="theme-select" title="Pilih Tema Bidak" data-i18n-title="skin_title">
+        <option value="fantasy" selected data-i18n="skin_fantasy">Skin: Fantasi 3D</option>
+        <option value="gibran" data-i18n="skin_gibran">Skin: Gibran Solo</option>
+        <option value="satpam" data-i18n="skin_satpam">Skin: Satpam vs Maling</option>
+        <option value="beladiri" data-i18n="skin_beladiri">Skin: MMA vs Silat</option>
+        <option value="kerajaan" data-i18n="skin_kerajaan">Skin: Eropa vs Arab</option>
+        <option value="religisains" data-i18n="skin_religisains">Skin: Religi vs Sains</option>
+        <option value="elfdevil" data-i18n="skin_elfdevil">Skin: Elf vs Devil</option>
+        <option value="sculpted" data-i18n="skin_sculpted">Skin: Patung Poligonal</option>
+        <option value="classic" data-i18n="skin_classic">Skin: Klasik Staunton</option>
+        <option value="classic2d" data-i18n="skin_classic2d">Skin: Klasik 2D</option>
       </select>
-      <button id="btnSoundToggle" class="icon-btn" type="button" title="Aktifkan/Matikan Suara" aria-label="Suara" aria-pressed="false">
+      <div id="langSwitch" class="lang-switch" role="group" aria-label="Language Switcher">
+        <button id="btnLangId" class="lang-btn active" data-lang="id" type="button" title="Bahasa Indonesia">ID</button>
+        <button id="btnLangEn" class="lang-btn" data-lang="en" type="button" title="English">EN</button>
+      </div>
+      <button id="btnSoundToggle" class="icon-btn" type="button" title="Aktifkan/Matikan Suara" data-i18n-title="sound_title" aria-label="Suara" data-i18n-aria="aria_sound" aria-pressed="false">
         <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
       </button>
-      <button id="btnFullscreen" class="icon-btn" type="button" title="Mode Layar Penuh" aria-label="Layar Penuh">
+      <button id="btnFullscreen" class="icon-btn" type="button" title="Mode Layar Penuh" data-i18n-title="fullscreen_title" aria-label="Layar Penuh" data-i18n-aria="aria_fullscreen">
         <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
       </button>
       <button id="btnWalletHeader" class="wallet-pill" type="button">
         <span class="dot offline" id="walletDot"></span>
-        <span id="walletHeaderLabel">Connect</span>
+        <span id="walletHeaderLabel" data-i18n="connect">Connect</span>
       </button>
     </div>
   </header>
 
   <!-- Protocol Warning Banner (when opened via file://) -->
   <div id="protocolNotice" class="protocol-notice hidden">
-    <span>Dibuka lewat <code>file://</code> — mode AI &amp; Lokal aktif, tetapi MetaMask &amp; WebRTC membutuhkan server lokal (jalankan <code>jalankan-server.bat</code> → <code>http://localhost:8787</code>).</span>
-    <button id="btnDismissProtocol" class="btn-mini" type="button">Tutup</button>
+    <span data-i18n-html="protocol_notice_html">Dibuka lewat <code>file://</code> — mode AI &amp; Lokal aktif, tetapi MetaMask &amp; WebRTC membutuhkan server lokal (jalankan <code>jalankan-server.bat</code> → <code>http://localhost:8787</code>).</span>
+    <button id="btnDismissProtocol" class="btn-mini" type="button" data-i18n="btn_close">Tutup</button>
   </div>
 
   <!-- Main Workspace -->
@@ -98,7 +102,7 @@
 
       <!-- 3D Tabletop Viewport -->
       <div class="board-viewport" id="boardViewport">
-        <div id="threeCanvasMount" class="three-canvas-mount" aria-label="Papan Catur 3D"></div>
+        <div id="threeCanvasMount" class="three-canvas-mount" aria-label="Papan Catur 3D" data-i18n-aria="aria_board3d"></div>
         <div class="board-perspective hidden" id="boardPerspective">
           <div class="board-3d-frame" id="board3dFrame">
             <div class="board-shadow-plate" aria-hidden="true"></div>
@@ -112,27 +116,27 @@
             <div class="wood-rim wood-rim-left" id="rimRanksLeft" aria-hidden="true"></div>
             <div class="wood-rim wood-rim-right" id="rimRanksRight" aria-hidden="true"></div>
 
-            <div id="chessboard" class="chessboard" role="grid" aria-label="Papan Catur"></div>
+            <div id="chessboard" class="chessboard" role="grid" aria-label="Papan Catur" data-i18n-aria="aria_board2d"></div>
           </div>
         </div>
         <div id="boardOverlayStatus" class="board-overlay hidden"></div>
-        <div class="camera-hint-pill" id="cameraHintPill">Seret untuk putar 360° · Scroll zoom</div>
+        <div class="camera-hint-pill" id="cameraHintPill" data-i18n="cam_hint">Seret untuk putar 360° · Scroll zoom</div>
         <div id="fullscreenExitBar" class="fs-floating-bar hidden">
-          <div id="fsSideSwitch" class="fs-side-switch" role="group" aria-label="Pilih Sisi Catur">
+          <div id="fsSideSwitch" class="fs-side-switch" role="group" aria-label="Pilih Sisi Catur" data-i18n-aria="aria_fs_side">
             <button id="btnFsWhite" class="fs-side-btn active" type="button" title="Bermain sebagai Catur Putih" aria-pressed="true">
               <span class="fs-side-dot w" aria-hidden="true"></span>
-              <span>Putih</span>
+              <span data-i18n="color_white">Putih</span>
             </button>
             <button id="btnFsBlack" class="fs-side-btn" type="button" title="Bermain sebagai Catur Hitam" aria-pressed="false">
               <span class="fs-side-dot b" aria-hidden="true"></span>
-              <span>Hitam</span>
+              <span data-i18n="color_black">Hitam</span>
             </button>
           </div>
-          <button id="btnFsUndo" class="fs-pill-btn" type="button" title="Batalkan langkah terakhir">Undo</button>
-          <button id="btnFsRestart" class="fs-pill-btn" type="button" title="Mulai ulang permainan">Restart</button>
-          <button id="btnFsRoleMarkers" class="fs-pill-btn active" type="button" aria-pressed="true" title="Tampilkan atau sembunyikan simbol bidak di kotak papan">Simbol</button>
-          <button id="btnFsToggleDrawer" class="fs-pill-btn" type="button">Panel</button>
-          <button id="btnFsExit" class="fs-pill-btn" type="button">Keluar</button>
+          <button id="btnFsUndo" class="fs-pill-btn" type="button" title="Batalkan langkah terakhir" data-i18n="fs_undo">Undo</button>
+          <button id="btnFsRestart" class="fs-pill-btn" type="button" title="Mulai ulang permainan" data-i18n="fs_restart">Restart</button>
+          <button id="btnFsRoleMarkers" class="fs-pill-btn active" type="button" aria-pressed="true" title="Tampilkan atau sembunyikan simbol bidak di kotak papan" data-i18n-title="tb_role_markers_title" data-i18n="fs_symbols">Simbol</button>
+          <button id="btnFsToggleDrawer" class="fs-pill-btn" type="button" data-i18n="fs_panel">Panel</button>
+          <button id="btnFsExit" class="fs-pill-btn" type="button" data-i18n="fs_exit">Keluar</button>
         </div>
       </div>
 
@@ -156,47 +160,47 @@
             <button class="cam-preset-btn" data-cam="flat" type="button">2D</button>
             <button class="cam-preset-btn" data-cam="classic3d" type="button">3D</button>
             <button class="cam-preset-btn active" data-cam="fantasy34" type="button">3/4</button>
-            <button class="cam-preset-btn" id="btnToggleOrbitMode" type="button">Geser</button>
+            <button class="cam-preset-btn" id="btnToggleOrbitMode" type="button" data-i18n="cam_orbit">Geser</button>
           </div>
           <div class="camera-sliders">
             <label class="cam-slider-label">
-              <span>Miring <strong id="valTilt">48°</strong></span>
+              <span><span data-i18n="cam_tilt">Miring</span> <strong id="valTilt">48°</strong></span>
               <input type="range" id="rangeTilt" min="0" max="62" value="48" />
             </label>
             <label class="cam-slider-label">
-              <span>Putar <strong id="valYaw">34°</strong></span>
+              <span><span data-i18n="cam_yaw">Putar</span> <strong id="valYaw">34°</strong></span>
               <input type="range" id="rangeYaw" min="-180" max="180" value="34" />
             </label>
             <label class="cam-slider-label">
-              <span>Zoom <strong id="valZoom">90%</strong></span>
+              <span><span data-i18n="cam_zoom">Zoom</span> <strong id="valZoom">90%</strong></span>
               <input type="range" id="rangeZoom" min="70" max="130" value="90" />
             </label>
           </div>
         </div>
 
         <div class="board-toolbar">
-          <button id="btnFlipBoard" class="btn btn-ghost btn-sm" type="button" title="Tukar sisi warna bidak (Putih / Hitam)">
+          <button id="btnFlipBoard" class="btn btn-ghost btn-sm" type="button" title="Tukar sisi warna bidak (Putih / Hitam)" data-i18n-title="tb_flip_title">
             <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 16 4 4 4-4"/><path d="M7 20V4"/><path d="m21 8-4-4-4 4"/><path d="M17 4v16"/></svg>
-            <span>Putar Posisi</span>
+            <span data-i18n="tb_flip">Putar Posisi</span>
           </button>
           <button id="btnUndo" class="btn btn-ghost btn-sm" type="button">
             <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/></svg>
-            <span>Undo</span>
+            <span data-i18n="tb_undo">Undo</span>
           </button>
           <button id="btnOfferDraw" class="btn btn-ghost btn-sm hidden" type="button">
-            <span>Ajak Remis</span>
+            <span data-i18n="tb_draw">Ajak Remis</span>
           </button>
           <button id="btnResign" class="btn btn-danger btn-sm hidden" type="button">
             <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" x2="4" y1="22" y2="15"/></svg>
-            <span>Menyerah</span>
+            <span data-i18n="tb_resign">Menyerah</span>
           </button>
           <button id="btnCopyPgn" class="btn btn-ghost btn-sm" type="button">
             <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
-            <span>Salin PGN</span>
+            <span data-i18n="tb_copy_pgn">Salin PGN</span>
           </button>
-          <button id="btnToggleRoleMarkers" class="btn btn-ghost btn-sm active" type="button" aria-pressed="true" title="Tampilkan atau sembunyikan simbol &amp; nama bidak di petak papan">
+          <button id="btnToggleRoleMarkers" class="btn btn-ghost btn-sm active" type="button" aria-pressed="true" title="Tampilkan atau sembunyikan simbol &amp; nama bidak di petak papan" data-i18n-title="tb_role_markers_title">
             <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M7 15h10"/><circle cx="12" cy="9" r="2.2"/></svg>
-            <span>Simbol Bidak</span>
+            <span data-i18n="tb_role_markers">Simbol Bidak</span>
           </button>
         </div>
       </div>
@@ -212,33 +216,33 @@
               <span id="cardProfileName" class="profile-card-name">Pemain</span>
               <span id="cardProfileChain" class="tag tag-emerald">Shido</span>
             </div>
-            <div id="cardProfileTitle" class="profile-card-title">Ksatria MySatpam</div>
+            <div id="cardProfileTitle" class="profile-card-title" data-i18n="profile_default_title">Ksatria MySatpam</div>
             <div class="profile-wallet-meta">
               <code id="cardProfileAddr">0x0000...0000</code>
               <span>•</span>
               <strong id="cardProfileBalance">0 SHIDO</strong>
             </div>
           </div>
-          <button id="btnEditProfile" class="btn-mini" type="button">Edit</button>
+          <button id="btnEditProfile" class="btn-mini" type="button" data-i18n="profile_edit">Edit</button>
         </div>
         <div class="profile-stats-row">
-          <div class="profile-stat"><span>Main</span><strong id="statGames">0</strong></div>
-          <div class="profile-stat"><span>Menang</span><strong id="statWins">0</strong></div>
-          <div class="profile-stat"><span>Seri</span><strong id="statDraws">0</strong></div>
-          <div class="profile-stat"><span>Kalah</span><strong id="statLosses">0</strong></div>
+          <div class="profile-stat"><span data-i18n="stat_games">Main</span><strong id="statGames">0</strong></div>
+          <div class="profile-stat"><span data-i18n="stat_wins">Menang</span><strong id="statWins">0</strong></div>
+          <div class="profile-stat"><span data-i18n="stat_draws">Seri</span><strong id="statDraws">0</strong></div>
+          <div class="profile-stat"><span data-i18n="stat_losses">Kalah</span><strong id="statLosses">0</strong></div>
         </div>
       </div>
 
       <!-- Live Anti-Cheat Strip (Active in Tournament Mode) -->
       <div id="antiCheatBanner" class="anticheat-strip hidden">
         <div class="ac-head">
-          <span>Pengawasan Anti-Cheat</span>
-          <span class="ac-badge" id="acRiskBadge">Aman</span>
+          <span data-i18n="ac_title">Pengawasan Anti-Cheat</span>
+          <span class="ac-badge" id="acRiskBadge" data-i18n="ac_safe">Aman</span>
         </div>
         <div class="ac-metrics">
-          <span>Tab: <strong id="acTabCount">0</strong></span>
-          <span>Rata-rata: <strong id="acAvgTime">0.0s</strong></span>
-          <span>Kunci PGN: <strong id="acLockState">Ya</strong></span>
+          <span><span data-i18n="ac_tab">Tab</span>: <strong id="acTabCount">0</strong></span>
+          <span><span data-i18n="ac_avg">Rata-rata</span>: <strong id="acAvgTime">0.0s</strong></span>
+          <span><span data-i18n="ac_lock">Kunci PGN</span>: <strong id="acLockState">Ya</strong></span>
         </div>
       </div>
 
@@ -246,34 +250,34 @@
       <div class="panel-tab" id="tab-ai">
         <div class="card">
           <div class="card-header">
-            <h2>Lawan Komputer</h2>
-            <span class="tag tag-neutral">Offline</span>
+            <h2 data-i18n="ai_title">Lawan Komputer</h2>
+            <span class="tag tag-neutral" data-i18n="status_offline">Offline</span>
           </div>
-          <p class="muted">Latihan cepat melawan engine Alpha-Beta langsung di browser.</p>
+          <p class="muted" data-i18n="ai_desc">Latihan cepat melawan engine Alpha-Beta langsung di browser.</p>
 
           <div class="form-grid">
             <div class="form-row-2">
               <label class="field">
-                <span>Kesulitan</span>
+                <span data-i18n="lbl_difficulty">Kesulitan</span>
                 <select id="aiDifficulty">
-                  <option value="1">Mudah</option>
-                  <option value="2" selected>Menengah</option>
-                  <option value="3">Sulit</option>
+                  <option value="1" data-i18n="diff_1">Mudah</option>
+                  <option value="2" selected data-i18n="diff_2">Menengah</option>
+                  <option value="3" data-i18n="diff_3">Sulit</option>
                 </select>
               </label>
               <label class="field">
-                <span>Warna Bidak</span>
+                <span data-i18n="lbl_piece_color">Warna Bidak</span>
                 <select id="aiPlayerColor">
-                  <option value="w" selected>Putih</option>
-                  <option value="b">Hitam</option>
-                  <option value="random">Acak</option>
+                  <option value="w" selected data-i18n="color_white">Putih</option>
+                  <option value="b" data-i18n="color_black">Hitam</option>
+                  <option value="random" data-i18n="color_random">Acak</option>
                 </select>
               </label>
             </div>
             <label class="field">
-              <span>Kontrol Waktu</span>
+              <span data-i18n="lbl_time_control">Kontrol Waktu</span>
               <select id="aiTimeControl">
-                <option value="0|0" selected>Tanpa Jam (Santai)</option>
+                <option value="0|0" selected data-i18n="tc_none_relaxed">Tanpa Jam (Santai)</option>
                 <option value="180|2">Blitz 3+2</option>
                 <option value="300|0">Blitz 5+0</option>
                 <option value="600|0">Rapid 10+0</option>
@@ -281,7 +285,7 @@
             </label>
           </div>
 
-          <button id="btnStartAi" class="btn btn-primary btn-full" type="button">Mulai Permainan Baru</button>
+          <button id="btnStartAi" class="btn btn-primary btn-full" type="button" data-i18n="btn_start_ai">Mulai Permainan Baru</button>
         </div>
       </div>
 
@@ -289,23 +293,23 @@
       <div class="panel-tab hidden" id="tab-casual">
         <div class="card">
           <div class="card-header">
-            <h2>Lawan Manusia</h2>
-            <span class="tag tag-neutral">Kasual</span>
+            <h2 data-i18n="casual_title">Lawan Manusia</h2>
+            <span class="tag tag-neutral" data-i18n="casual_tag">Kasual</span>
           </div>
 
           <div class="subtabs">
-            <button class="subtab-btn active" data-casual="local" type="button">1 Perangkat</button>
-            <button class="subtab-btn" data-casual="p2p" type="button">Online P2P</button>
+            <button class="subtab-btn active" data-casual="local" type="button" data-i18n="subtab_local">1 Perangkat</button>
+            <button class="subtab-btn" data-casual="p2p" type="button" data-i18n="subtab_p2p">Online P2P</button>
           </div>
 
           <!-- Sub-panel Local Pass & Play -->
           <div id="casualLocalPanel">
-            <p class="muted">Main berdua bergantian di satu layar.</p>
+            <p class="muted" data-i18n="local_desc">Main berdua bergantian di satu layar.</p>
             <div class="form-grid">
               <label class="field">
-                <span>Kontrol Waktu</span>
+                <span data-i18n="lbl_time_control">Kontrol Waktu</span>
                 <select id="localTimeControl">
-                  <option value="0|0" selected>Tanpa Jam</option>
+                  <option value="0|0" selected data-i18n="tc_none">Tanpa Jam</option>
                   <option value="180|2">Blitz 3+2</option>
                   <option value="300|3">Blitz 5+3</option>
                   <option value="600|0">Rapid 10+0</option>
@@ -313,46 +317,46 @@
               </label>
               <label class="checkbox-field">
                 <input type="checkbox" id="localAutoFlip" checked />
-                <span>Putar papan otomatis setiap giliran</span>
+                <span data-i18n="local_auto_flip">Putar papan otomatis setiap giliran</span>
               </label>
             </div>
-            <button id="btnStartLocal" class="btn btn-primary btn-full" type="button">Mulai Pass &amp; Play</button>
+            <button id="btnStartLocal" class="btn btn-primary btn-full" type="button" data-i18n="btn_start_local">Mulai Pass &amp; Play</button>
           </div>
 
           <!-- Sub-panel Online P2P (Trystero) -->
           <div id="casualP2pPanel" class="hidden">
-            <p class="muted">Koneksi langsung browser-ke-browser (WebRTC P2P tanpa server).</p>
+            <p class="muted" data-i18n="p2p_desc">Koneksi langsung browser-ke-browser (WebRTC P2P tanpa server).</p>
             <div class="form-grid">
               <div class="form-row-2" id="p2pHostRow">
                 <label class="field" id="p2pDisplayNameField">
-                  <span>Nama Tampilan</span>
-                  <input type="text" id="p2pDisplayName" placeholder="Nama Anda" maxlength="20" value="Pemain" />
+                  <span data-i18n="lbl_display_name">Nama Tampilan</span>
+                  <input type="text" id="p2pDisplayName" placeholder="Nama Anda" data-i18n-placeholder="ph_your_name" maxlength="20" value="Pemain" />
                 </label>
                 <label class="field">
-                  <span>Waktu (Host)</span>
+                  <span data-i18n="lbl_time_host">Waktu (Host)</span>
                   <select id="p2pTimeControl">
                     <option value="300|0" selected>Blitz 5+0</option>
                     <option value="180|2">Blitz 3+2</option>
                     <option value="600|0">Rapid 10+0</option>
-                    <option value="0|0">Tanpa Jam</option>
+                    <option value="0|0" data-i18n="tc_none">Tanpa Jam</option>
                   </select>
                 </label>
               </div>
               <label class="field">
-                <span>Kode Room</span>
+                <span data-i18n="lbl_room_code">Kode Room</span>
                 <div class="inline-input">
-                  <input type="text" id="p2pRoomInput" placeholder="Masukkan atau acak kode" maxlength="24" />
-                  <button id="btnGenRoom" class="btn btn-secondary" type="button">Acak</button>
+                  <input type="text" id="p2pRoomInput" placeholder="Masukkan atau acak kode" data-i18n-placeholder="ph_room_code" maxlength="24" />
+                  <button id="btnGenRoom" class="btn btn-secondary" type="button" data-i18n="btn_gen_room">Acak</button>
                 </div>
               </label>
             </div>
 
             <div class="btn-row">
-              <button id="btnHostP2p" class="btn btn-primary" type="button">Masuk Room</button>
-              <button id="btnCopyInvite" class="btn btn-secondary" type="button" disabled>Salin Link Undangan</button>
+              <button id="btnHostP2p" class="btn btn-primary" type="button" data-i18n="btn_enter_room">Masuk Room</button>
+              <button id="btnCopyInvite" class="btn btn-secondary" type="button" disabled data-i18n="btn_copy_invite">Salin Link Undangan</button>
             </div>
 
-            <div class="p2p-status-box" id="p2pStatusBox">
+            <div class="p2p-status-box" id="p2pStatusBox" data-i18n="p2p_not_connected">
               Belum terhubung ke room.
             </div>
 
@@ -360,14 +364,14 @@
             <div id="p2pChatBox" class="chat-box hidden">
               <div class="chat-log" id="p2pChatLog"></div>
               <div class="emote-row">
-                <button class="emote-btn" data-emote="Halo!" type="button">Halo</button>
-                <button class="emote-btn" data-emote="Langkah bagus!" type="button">Nice</button>
-                <button class="emote-btn" data-emote="Hmm..." type="button">Hmm</button>
-                <button class="emote-btn" data-emote="Good game!" type="button">GG</button>
+                <button class="emote-btn" data-emote-key="emote_hi_msg" data-emote="Halo!" type="button" data-i18n="emote_hi">Halo</button>
+                <button class="emote-btn" data-emote-key="emote_nice_msg" data-emote="Langkah bagus!" type="button" data-i18n="emote_nice">Nice</button>
+                <button class="emote-btn" data-emote-key="emote_hmm_msg" data-emote="Hmm..." type="button" data-i18n="emote_hmm">Hmm</button>
+                <button class="emote-btn" data-emote-key="emote_gg_msg" data-emote="Good game!" type="button" data-i18n="emote_gg">GG</button>
               </div>
               <form id="p2pChatForm" class="inline-input">
-                <input type="text" id="p2pChatInput" placeholder="Tulis pesan..." maxlength="120" />
-                <button class="btn btn-secondary" type="submit">Kirim</button>
+                <input type="text" id="p2pChatInput" placeholder="Tulis pesan..." data-i18n-placeholder="ph_chat" maxlength="120" />
+                <button class="btn btn-secondary" type="submit" data-i18n="btn_send">Kirim</button>
               </form>
             </div>
           </div>
@@ -378,54 +382,54 @@
       <div class="panel-tab hidden" id="tab-tournament">
         <div class="card">
           <div class="card-header">
-            <h2>Kejuaraan</h2>
-            <button id="btnToggleCreateTourney" class="btn btn-primary btn-sm" type="button">+ Buat Turnamen</button>
+            <h2 data-i18n="tourney_title">Kejuaraan</h2>
+            <button id="btnToggleCreateTourney" class="btn btn-primary btn-sm" type="button" data-i18n="btn_new_tourney">+ Buat Turnamen</button>
           </div>
-          <p class="muted">Adu strategi lawan pemain lain dengan pembagian hadiah otomatis &amp; sistem anti-cheat.</p>
+          <p class="muted" data-i18n="tourney_desc">Adu strategi lawan pemain lain dengan pembagian hadiah otomatis &amp; sistem anti-cheat.</p>
 
           <!-- Shown when wallet is disconnected or lacks SHIDO gas balance -->
           <div id="tourneyConnectHint" class="tourney-connect-hint">
-            <span>Kejuaraan mewajibkan wallet Web3 dengan sedikit <strong>saldo SHIDO</strong> untuk gas fee jaringan. Tanpa saldo SHIDO, Anda tetap dapat bermain gratis di tab <strong>Komputer</strong> atau <strong>Manusia (1 vs 1)</strong>.</span>
+            <span data-i18n-html="tourney_connect_hint_html">Kejuaraan mewajibkan wallet Web3 dengan sedikit <strong>saldo SHIDO</strong> untuk gas fee jaringan. Tanpa saldo SHIDO, Anda tetap dapat bermain gratis di tab <strong>Komputer</strong> atau <strong>Manusia (1 vs 1)</strong>.</span>
           </div>
 
           <div id="tourneyNoGasBanner" class="tourney-nogas-banner hidden">
             <div id="tourneyNoGasMsg">Saldo SHIDO Anda belum mencukupi untuk biaya gas kejuaraan (~0,005 SHIDO). Tanpa saldo SHIDO, silakan main mode gratis berikut:</div>
             <div class="btn-row" style="margin-top:8px;">
-              <button id="btnSwitchModeAi" class="btn btn-secondary btn-sm" type="button">Main vs Komputer</button>
-              <button id="btnSwitchModeHuman" class="btn btn-secondary btn-sm" type="button">Player vs Player (1 vs 1)</button>
+              <button id="btnSwitchModeAi" class="btn btn-secondary btn-sm" type="button" data-i18n="btn_switch_ai">Main vs Komputer</button>
+              <button id="btnSwitchModeHuman" class="btn btn-secondary btn-sm" type="button" data-i18n="btn_switch_human">Player vs Player (1 vs 1)</button>
             </div>
           </div>
 
           <!-- Quick Friendly How-It-Works Guide -->
           <details class="tourney-guide">
-            <summary>Cara Kerja Turnamen</summary>
+            <summary data-i18n="guide_title">Cara Kerja Turnamen</summary>
             <ol class="tourney-steps">
-              <li><strong>Buat atau Gabung</strong> — Setiap peserta terhubung ke wallet Web3 yang memiliki saldo SHIDO untuk biaya gas (+ tiket masuk bila berbayar).</li>
-              <li><strong>Pairing Otomatis / Duel</strong> — Saat kuota penuh atau dimulai Panitia, lawan dipasangkan (1v1 atau Swiss/Gugur) dengan pengawasan anti-cheat otomatis.</li>
-              <li><strong>Sahkan Skor</strong> — Selesai bertanding, skor &amp; audit anti-cheat otomatis dicatat untuk menetapkan Juara 1 &amp; Juara 2.</li>
-              <li><strong>Ambil Hadiah</strong> — Pemenang mencairkan hadiah SHIDO langsung dari brankas kontrak setelah masa periksa selesai.</li>
+              <li data-i18n-html="guide_step1_html"><strong>Buat atau Gabung</strong> — Setiap peserta terhubung ke wallet Web3 yang memiliki saldo SHIDO untuk biaya gas (+ tiket masuk bila berbayar).</li>
+              <li data-i18n-html="guide_step2_html"><strong>Pairing Otomatis / Duel</strong> — Saat kuota penuh atau dimulai Panitia, lawan dipasangkan (1v1 atau Swiss/Gugur) dengan pengawasan anti-cheat otomatis.</li>
+              <li data-i18n-html="guide_step3_html"><strong>Sahkan Skor</strong> — Selesai bertanding, skor &amp; audit anti-cheat otomatis dicatat untuk menetapkan Juara 1 &amp; Juara 2.</li>
+              <li data-i18n-html="guide_step4_html"><strong>Ambil Hadiah</strong> — Pemenang mencairkan hadiah SHIDO langsung dari brankas kontrak setelah masa periksa selesai.</li>
             </ol>
           </details>
 
           <!-- Collapsible User-Friendly Create Tournament Form -->
           <div id="createTourneyPanel" class="tourney-create-panel hidden">
             <div class="tourney-create-head">
-              <strong>Buat Turnamen Baru</strong>
-              <button id="btnCancelCreateTourney" class="btn-mini" type="button">Tutup</button>
+              <strong data-i18n="create_tourney_head">Buat Turnamen Baru</strong>
+              <button id="btnCancelCreateTourney" class="btn-mini" type="button" data-i18n="btn_close">Tutup</button>
             </div>
 
             <div class="form-grid" style="margin: 10px 0;">
               <label class="field">
-                <span>Nama Turnamen</span>
-                <input type="text" id="tourneyTitle" value="MySatpam Cup #1" placeholder="Contoh: MySatpam Cup #1" maxlength="60" />
+                <span data-i18n="lbl_tourney_name">Nama Turnamen</span>
+                <input type="text" id="tourneyTitle" value="MySatpam Cup #1" placeholder="Contoh: MySatpam Cup #1" data-i18n-placeholder="ph_tourney_name" maxlength="60" />
               </label>
 
               <div class="field">
-                <span>Tiket Masuk per Pemain (SHIDO)</span>
+                <span data-i18n="lbl_entry_fee">Tiket Masuk per Pemain (SHIDO)</span>
                 <div class="fee-input-row">
                   <input type="number" id="tourneyFee" value="1" min="0" step="0.1" />
-                  <div class="fee-presets" role="group" aria-label="Pilihan Cepat Tiket">
-                    <button class="fee-chip" data-fee="0" type="button">Gratis</button>
+                  <div class="fee-presets" role="group" aria-label="Pilihan Cepat Tiket" data-i18n-aria="aria_fee_presets">
+                    <button class="fee-chip" data-fee="0" type="button" data-i18n="fee_free">Gratis</button>
                     <button class="fee-chip active" data-fee="1" type="button">1</button>
                     <button class="fee-chip" data-fee="5" type="button">5</button>
                     <button class="fee-chip" data-fee="10" type="button">10</button>
@@ -435,10 +439,10 @@
               </div>
 
               <div class="field">
-                <span>Hadiah Sponsor Tambahan (SHIDO)</span>
+                <span data-i18n="lbl_sponsor_fee">Hadiah Sponsor Tambahan (SHIDO)</span>
                 <div class="fee-input-row">
                   <input type="number" id="tourneySponsorFee" value="0" min="0" step="1" placeholder="0" />
-                  <div class="fee-presets" role="group" aria-label="Pilihan Cepat Sponsor">
+                  <div class="fee-presets" role="group" aria-label="Pilihan Cepat Sponsor" data-i18n-aria="aria_sponsor_presets">
                     <button class="fee-chip sponsor-chip active" data-sponsor="0" type="button">0</button>
                     <button class="fee-chip sponsor-chip" data-sponsor="100" type="button">100</button>
                     <button class="fee-chip sponsor-chip" data-sponsor="1000" type="button">1.000</button>
@@ -448,10 +452,10 @@
               </div>
 
               <div class="field">
-                <span>Jumlah Maksimal Pemain (2 – 128)</span>
+                <span data-i18n="lbl_max_players">Jumlah Maksimal Pemain (2 – 128)</span>
                 <div class="fee-input-row">
                   <input type="number" id="tourneyPlayers" value="2" min="2" max="128" step="1" />
-                  <div class="fee-presets" role="group" aria-label="Pilihan Cepat Pemain">
+                  <div class="fee-presets" role="group" aria-label="Pilihan Cepat Pemain" data-i18n-aria="aria_players_presets">
                     <button class="fee-chip players-chip active" data-players="2" type="button">2P</button>
                     <button class="fee-chip players-chip" data-players="8" type="button">8P</button>
                     <button class="fee-chip players-chip" data-players="50" type="button">50P</button>
@@ -462,14 +466,14 @@
 
               <div class="form-row-2">
                 <label class="field">
-                  <span>Format Turnamen</span>
+                  <span data-i18n="lbl_format">Format Turnamen</span>
                   <select id="tourneyFormat">
-                    <option value="0" selected>Duel / Gugur</option>
-                    <option value="1">Swiss Otomatis</option>
+                    <option value="0" selected data-i18n="fmt_knockout">Duel / Gugur</option>
+                    <option value="1" data-i18n="fmt_swiss">Swiss Otomatis</option>
                   </select>
                 </label>
                 <label class="field">
-                  <span>Waktu Main</span>
+                  <span data-i18n="lbl_time_play">Waktu Main</span>
                   <select id="tourneyTimeControl">
                     <option value="180|2" selected>Blitz 3+2</option>
                     <option value="300|0">Blitz 5+0</option>
@@ -479,11 +483,11 @@
               </div>
 
               <label class="field">
-                <span>Masa Periksa Anti-Cheat (sebelum hadiah cair)</span>
+                <span data-i18n="lbl_audit_window">Masa Periksa Anti-Cheat (sebelum hadiah cair)</span>
                 <select id="tourneyAuditSec">
-                  <option value="300">5 Menit (Cepat)</option>
-                  <option value="1800" selected>30 Menit (Standar)</option>
-                  <option value="86400">24 Jam (Ketat)</option>
+                  <option value="300" data-i18n="aw_300">5 Menit (Cepat)</option>
+                  <option value="1800" selected data-i18n="aw_1800">30 Menit (Standar)</option>
+                  <option value="86400" data-i18n="aw_86400">24 Jam (Ketat)</option>
                 </select>
               </label>
 
@@ -493,38 +497,38 @@
               </div>
 
               <details class="adv-details">
-                <summary>Pengaturan Wasit &amp; Server V2 (Opsional)</summary>
+                <summary data-i18n="adv_summary">Pengaturan Wasit &amp; Server V2 (Opsional)</summary>
                 <div class="form-grid" style="margin: 8px 0 0;">
                   <label class="field">
-                    <span>Wallet Wasit Resmi (kosongkan = Wasit Platform)</span>
-                    <input type="text" id="tourneyArbiter" placeholder="0x... (opsional)" maxlength="42" />
+                    <span data-i18n="lbl_arbiter">Wallet Wasit Resmi (kosongkan = Wasit Platform)</span>
+                    <input type="text" id="tourneyArbiter" placeholder="0x... (opsional)" data-i18n-placeholder="ph_arbiter" maxlength="42" />
                   </label>
                   <label class="field">
-                    <span>URL Server Turnamen Swiss (Opsional)</span>
-                    <input type="url" id="tourneyServerUrl" placeholder="Contoh: http://localhost:8788" maxlength="160" />
+                    <span data-i18n="lbl_server_url">URL Server Turnamen Swiss (Opsional)</span>
+                    <input type="url" id="tourneyServerUrl" placeholder="Contoh: http://localhost:8788" data-i18n-placeholder="ph_server_url" maxlength="160" />
                   </label>
                   <label class="field">
-                    <span>Alamat Kontrak V2 Aktif (Shido Mainnet)</span>
+                    <span data-i18n="lbl_v2_addr">Alamat Kontrak V2 Aktif (Shido Mainnet)</span>
                     <div class="inline-input">
                       <input type="text" id="contractV2Input" placeholder="0x62873cF52101c3C3B378c31beBa5540C48795cEb" maxlength="42" />
-                      <button id="btnSaveTourneyAdvanced" class="btn btn-secondary btn-sm" type="button">Terapkan</button>
+                      <button id="btnSaveTourneyAdvanced" class="btn btn-secondary btn-sm" type="button" data-i18n="btn_apply">Terapkan</button>
                     </div>
                   </label>
                 </div>
               </details>
             </div>
 
-            <button id="btnCreateTourney" class="btn btn-gold btn-full" type="button">Buat Turnamen</button>
+            <button id="btnCreateTourney" class="btn btn-gold btn-full" type="button" data-i18n="btn_create_tourney">Buat Turnamen</button>
           </div>
 
           <!-- Tournament Filter Bar & List -->
           <div class="tourney-toolbar">
-            <div class="tourney-filters" role="tablist" aria-label="Filter Daftar Turnamen">
+            <div class="tourney-filters" role="tablist" aria-label="Filter Daftar Turnamen" data-i18n-aria="aria_tourney_filters">
               <button class="tfilter-btn active" data-tfilter="active" id="tFilterActive" type="button">Aktif</button>
               <button class="tfilter-btn" data-tfilter="history" id="tFilterHistory" type="button">Riwayat</button>
               <button class="tfilter-btn" data-tfilter="all" id="tFilterAll" type="button">Semua</button>
             </div>
-            <button id="btnRefreshTourneys" class="btn-mini" type="button">Muat Ulang</button>
+            <button id="btnRefreshTourneys" class="btn-mini" type="button" data-i18n="btn_reload">Muat Ulang</button>
           </div>
 
           <div id="tournamentList" class="tournament-list"></div>
@@ -535,27 +539,27 @@
       <div class="panel-tab hidden" id="tab-audit">
         <div class="card">
           <div class="card-header">
-            <h2>Audit Anti-Cheat</h2>
-            <span class="tag tag-emerald">Otomatis</span>
+            <h2 data-i18n="audit_title">Audit Anti-Cheat</h2>
+            <span class="tag tag-emerald" data-i18n="audit_tag_auto">Otomatis</span>
           </div>
-          <p class="muted">
+          <p class="muted" data-i18n="audit_desc">
             Audit berjalan otomatis setiap pertandingan kejuaraan selesai dan sebelum pengesahan juara. Tidak perlu menyalin atau memasukkan log secara manual.
           </p>
 
           <div id="autoAuditList" class="auto-audit-list">
-            <div class="muted small-note">Belum ada riwayat audit otomatis di sesi ini.</div>
+            <div class="muted small-note" data-i18n="audit_empty_note">Belum ada riwayat audit otomatis di sesi ini.</div>
           </div>
 
           <div id="auditReportBox" class="audit-report hidden"></div>
 
           <details id="manualAuditDetails" class="manual-audit-details">
-            <summary>Pemeriksaan Manual PGN / JSON (Cadangan)</summary>
+            <summary data-i18n="audit_manual_summary">Pemeriksaan Manual PGN / JSON (Cadangan)</summary>
             <div class="btn-row" style="margin-top: 10px;">
-              <button id="btnLoadLastTelemetry" class="btn btn-secondary" type="button">Muat Laga Terakhir</button>
-              <button id="btnRunAudit" class="btn btn-primary" type="button">Analisis</button>
+              <button id="btnLoadLastTelemetry" class="btn btn-secondary" type="button" data-i18n="btn_load_last">Muat Laga Terakhir</button>
+              <button id="btnRunAudit" class="btn btn-primary" type="button" data-i18n="btn_run_audit">Analisis</button>
             </div>
             <label class="field" style="margin-top: 10px;">
-              <span>JSON Telemetri / PGN</span>
+              <span data-i18n="lbl_audit_input">JSON Telemetri / PGN</span>
               <textarea id="auditInputArea" rows="4" placeholder='{"pgn": "...", "telemetry": {...}}'></textarea>
             </label>
           </details>
@@ -565,11 +569,11 @@
       <!-- Shared Move History & Game Status Card -->
       <div class="card move-card">
         <div class="card-header">
-          <h3>Notasi Langkah</h3>
-          <span id="gameStatusBadge" class="status-pill">Siap</span>
+          <h3 data-i18n="moves_title">Notasi Langkah</h3>
+          <span id="gameStatusBadge" class="status-pill" data-i18n="status_ready">Siap</span>
         </div>
         <div id="moveList" class="move-list">
-          <div class="muted center-empty">Belum ada langkah.</div>
+          <div class="muted center-empty" data-i18n="moves_empty">Belum ada langkah.</div>
         </div>
       </div>
     </aside>
@@ -578,7 +582,7 @@
   <!-- Promotion Modal -->
   <div id="promotionModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="Pilih Promosi Bidak">
     <div class="modal-card compact">
-      <h3>Promosi Bidak</h3>
+      <h3 data-i18n="promo_title">Promosi Bidak</h3>
       <div class="promo-choices" id="promoChoices"></div>
     </div>
   </div>
@@ -587,7 +591,7 @@
   <div id="gameOverModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="Hasil Pertandingan">
     <div class="modal-card">
       <div class="modal-head">
-        <h3 id="gameOverTitle">Pertandingan Selesai</h3>
+        <h3 id="gameOverTitle" data-i18n="game_over_title">Pertandingan Selesai</h3>
         <button id="btnCloseGameOver" class="btn-mini" type="button">✕</button>
       </div>
       <p id="gameOverDesc" class="muted"></p>
@@ -596,21 +600,21 @@
 
       <!-- On-Chain Dual-Signature / Arbiter Settlement -->
       <div id="settlementBox" class="settlement-box hidden">
-        <div class="settlement-title">Pengesahan Hasil On-Chain (EIP-712)</div>
+        <div class="settlement-title" data-i18n="settlement_title">Pengesahan Hasil On-Chain (EIP-712)</div>
         <div class="pgn-hash-row">
-          <span>Hash PGN:</span>
+          <span data-i18n="settlement_hash">Hash PGN:</span>
           <code id="settlementPgnHash">-</code>
         </div>
         <div class="btn-row" style="margin-top:10px;">
-          <button id="btnSignResult" class="btn btn-gold" type="button">Tanda Tangani Hasil</button>
-          <button id="btnSubmitResult" class="btn btn-primary" type="button" disabled>Kirim ke Shido</button>
+          <button id="btnSignResult" class="btn btn-gold" type="button" data-i18n="btn_sign_result">Tanda Tangani Hasil</button>
+          <button id="btnSubmitResult" class="btn btn-primary" type="button" disabled data-i18n="btn_submit_shido">Kirim ke Shido</button>
         </div>
         <div id="settlementLog" class="muted small-note" style="margin-top:8px;"></div>
       </div>
 
       <div class="btn-row" style="margin-top: 14px;">
-        <button id="btnExportTelemetry" class="btn btn-secondary hidden" type="button">Salin Log JSON</button>
-        <button id="btnRematch" class="btn btn-primary" type="button">Main Lagi</button>
+        <button id="btnExportTelemetry" class="btn btn-secondary hidden" type="button" data-i18n="btn_export_log">Salin Log JSON</button>
+        <button id="btnRematch" class="btn btn-primary" type="button" data-i18n="btn_rematch">Main Lagi</button>
       </div>
     </div>
   </div>
@@ -619,17 +623,17 @@
   <div id="walletConnectModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="Hubungkan Wallet">
     <div class="modal-card">
       <div class="modal-head">
-        <h3>Hubungkan Wallet</h3>
+        <h3 data-i18n="wallet_modal_title">Hubungkan Wallet</h3>
         <button id="btnCloseWalletModal" class="btn-mini" type="button">✕</button>
       </div>
-      <p class="muted">Ekstensi MetaMask / Shido Wallet belum terdeteksi di browser ini. Untuk mengikuti <strong>Kejuaraan</strong> (membutuhkan tanda tangan wallet &amp; saldo gas SHIDO), buka MySatpam Chess langsung dari <strong>DApp Browser di aplikasi Shido Wallet</strong> (HP) atau gunakan browser dengan ekstensi Web3. Jika belum punya saldo SHIDO, Anda tetap bisa langsung bermain <strong>Komputer</strong> atau <strong>Manusia (1 vs 1)</strong> tanpa connect wallet.</p>
-      <p class="muted small-note" style="margin-top:6px;">Atau masukkan alamat wallet (<code>0x...</code>) di bawah khusus untuk mode <em>Lihat Saldo &amp; Profil</em> (tidak bisa menandatangani transaksi/EIP-712).</p>
+      <p class="muted" data-i18n-html="wallet_modal_desc_html">Ekstensi MetaMask / Shido Wallet belum terdeteksi di browser ini. Untuk mengikuti <strong>Kejuaraan</strong> (membutuhkan tanda tangan wallet &amp; saldo gas SHIDO), buka MySatpam Chess langsung dari <strong>DApp Browser di aplikasi Shido Wallet</strong> (HP) atau gunakan browser dengan ekstensi Web3. Jika belum punya saldo SHIDO, Anda tetap bisa langsung bermain <strong>Komputer</strong> atau <strong>Manusia (1 vs 1)</strong> tanpa connect wallet.</p>
+      <p class="muted small-note" style="margin-top:6px;" data-i18n-html="wallet_modal_watch_html">Atau masukkan alamat wallet (<code>0x...</code>) di bawah khusus untuk mode <em>Lihat Saldo &amp; Profil</em> (tidak bisa menandatangani transaksi/EIP-712).</p>
       <form id="watchWalletForm" class="form-grid" style="margin-bottom: 0;">
         <label class="field">
-          <span>Alamat Wallet EVM / Shido (Mode Lihat)</span>
+          <span data-i18n="lbl_watch_addr">Alamat Wallet EVM / Shido (Mode Lihat)</span>
           <input type="text" id="watchWalletInput" placeholder="0x..." maxlength="42" spellcheck="false" autocomplete="off" />
         </label>
-        <button id="btnConnectAddress" class="btn btn-primary btn-full" type="submit">Connect</button>
+        <button id="btnConnectAddress" class="btn btn-primary btn-full" type="submit" data-i18n="connect">Connect</button>
       </form>
     </div>
   </div>
@@ -638,25 +642,25 @@
   <div id="claimGasModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="Panduan Penarikan Hadiah">
     <div class="modal-card">
       <div class="modal-head">
-        <h3>Hadiah Anda Aman di Blockchain</h3>
+        <h3 data-i18n="claim_gas_title">Hadiah Anda Aman di Blockchain</h3>
         <button id="btnCloseClaimGas" class="btn-mini" type="button">✕</button>
       </div>
-      <p class="muted">Selamat! Hak hadiah SHIDO Anda sudah tercatat permanen dan aman di dalam Smart Contract Shido (tidak akan hangus).</p>
+      <p class="muted" data-i18n="claim_gas_desc">Selamat! Hak hadiah SHIDO Anda sudah tercatat permanen dan aman di dalam Smart Contract Shido (tidak akan hangus).</p>
       <div class="prize-preview-box" style="margin-top: 10px;">
         <div class="prize-preview-main" id="claimGasPrizeText">Saldo SHIDO Anda: <strong>0 SHIDO</strong></div>
-        <div class="prize-preview-sub">Untuk menarik hadiah ke wallet pribadi, jaringan Shido memerlukan sedikit biaya gas (~0,005–0,01 SHIDO).</div>
+        <div class="prize-preview-sub" data-i18n="claim_gas_sub">Untuk menarik hadiah ke wallet pribadi, jaringan Shido memerlukan sedikit biaya gas (~0,005–0,01 SHIDO).</div>
       </div>
       <label class="field" style="margin-top: 10px;">
-        <span>Alamat Wallet Penerima Hadiah Anda</span>
+        <span data-i18n="lbl_claim_addr">Alamat Wallet Penerima Hadiah Anda</span>
         <div class="inline-input">
           <input type="text" id="claimGasWalletAddr" readonly />
-          <button id="btnCopyClaimWallet" class="btn btn-secondary btn-sm" type="button">Salin</button>
+          <button id="btnCopyClaimWallet" class="btn btn-secondary btn-sm" type="button" data-i18n="btn_copy">Salin</button>
         </div>
       </label>
-      <p class="muted small-note" style="margin-top: 8px;">Isi sedikit SHIDO (~0,01 SHIDO) ke alamat di atas lalu klik <strong>Cairkan Hadiah</strong> kembali, atau hubungi Panitia bila memerlukan bantuan gas awal.</p>
+      <p class="muted small-note" style="margin-top: 8px;" data-i18n-html="claim_gas_guide_html">Isi sedikit SHIDO (~0,01 SHIDO) ke alamat di atas lalu klik <strong>Cairkan Hadiah</strong> kembali, atau hubungi Panitia bila memerlukan bantuan gas awal.</p>
       <div class="btn-row" style="margin-top: 12px;">
-        <button id="btnProceedClaimAnyway" class="btn btn-gold" type="button">Coba Cairkan Sekarang</button>
-        <button id="btnCancelClaimGas" class="btn btn-ghost" type="button">Tutup</button>
+        <button id="btnProceedClaimAnyway" class="btn btn-gold" type="button" data-i18n="btn_try_claim">Coba Cairkan Sekarang</button>
+        <button id="btnCancelClaimGas" class="btn btn-ghost" type="button" data-i18n="btn_close">Tutup</button>
       </div>
     </div>
   </div>
@@ -665,13 +669,13 @@
   <div id="sponsorModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="Tambah Hadiah Turnamen">
     <div class="modal-card">
       <div class="modal-head">
-        <h3 id="sponsorModalTitle">Tambah Hadiah Komunitas</h3>
+        <h3 id="sponsorModalTitle" data-i18n="sponsor_modal_title">Tambah Hadiah Komunitas</h3>
         <button id="btnCloseSponsorModal" class="btn-mini" type="button">✕</button>
       </div>
-      <p id="sponsorModalDesc" class="muted">Tambah total hadiah SHIDO secara transparan langsung ke brankas turnamen.</p>
+      <p id="sponsorModalDesc" class="muted" data-i18n="sponsor_modal_desc">Tambah total hadiah SHIDO secara transparan langsung ke brankas turnamen.</p>
       <form id="sponsorForm" class="form-grid" style="margin-bottom: 0;">
         <div class="field">
-          <span>Jumlah Donasi (Min. 1 SHIDO)</span>
+          <span data-i18n="lbl_donate_amt">Jumlah Donasi (Min. 1 SHIDO)</span>
           <div class="fee-input-row">
             <input type="number" id="sponsorAmountInput" value="10" min="1" step="1" />
             <div class="fee-presets" role="group" aria-label="Pilihan Cepat Donasi">
@@ -683,11 +687,11 @@
           </div>
         </div>
         <label class="field">
-          <span>Nama / Pesan Donatur (Opsional)</span>
-          <input type="text" id="sponsorLabelInput" placeholder="Contoh: Komunitas MySatpam" maxlength="48" />
+          <span data-i18n="lbl_donate_note">Nama / Pesan Donatur (Opsional)</span>
+          <input type="text" id="sponsorLabelInput" placeholder="Contoh: Komunitas MySatpam" data-i18n-placeholder="ph_donate_note" maxlength="48" />
         </label>
-        <p class="muted small-note">Donasi terbuka selama turnamen berstatus <strong>Terbuka</strong> atau <strong>Sedang Bertanding</strong>. Jika turnamen dibatalkan, seluruh donasi dapat ditarik kembali ke wallet Anda.</p>
-        <button id="btnSubmitSponsor" class="btn btn-gold btn-full" type="submit">Kirim Donasi Hadiah</button>
+        <p class="muted small-note" data-i18n-html="sponsor_modal_note_html">Donasi terbuka selama turnamen berstatus <strong>Terbuka</strong> atau <strong>Sedang Bertanding</strong>. Jika turnamen dibatalkan, seluruh donasi dapat ditarik kembali ke wallet Anda.</p>
+        <button id="btnSubmitSponsor" class="btn btn-gold btn-full" type="submit" data-i18n="btn_submit_sponsor">Kirim Donasi Hadiah</button>
       </form>
     </div>
   </div>
@@ -696,31 +700,31 @@
   <div id="profileModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="Profil Pemain">
     <div class="modal-card">
       <div class="modal-head">
-        <h3>Profil Pemain</h3>
+        <h3 data-i18n="profile_modal_title">Profil Pemain</h3>
         <button id="btnCloseProfile" class="btn-mini" type="button">✕</button>
       </div>
-      <p class="muted">Profil ini tersimpan otomatis untuk wallet Anda di MySatpam Chess.</p>
+      <p class="muted" data-i18n="profile_modal_desc">Profil ini tersimpan otomatis untuk wallet Anda di MySatpam Chess.</p>
 
       <div class="form-grid">
         <label class="field">
-          <span>Nama Pemain</span>
-          <input type="text" id="profileNameInput" placeholder="Masukkan nama panggilan" maxlength="24" />
+          <span data-i18n="lbl_profile_name">Nama Pemain</span>
+          <input type="text" id="profileNameInput" placeholder="Masukkan nama panggilan" data-i18n-placeholder="ph_profile_name" maxlength="24" />
         </label>
         <label class="field">
-          <span>Gelar / Status Singkat</span>
-          <input type="text" id="profileTitleInput" placeholder="Contoh: Ksatria MySatpam / Grandmaster" maxlength="36" />
+          <span data-i18n="lbl_profile_title">Gelar / Status Singkat</span>
+          <input type="text" id="profileTitleInput" placeholder="Contoh: Ksatria MySatpam / Grandmaster" data-i18n-placeholder="ph_profile_title" maxlength="36" />
         </label>
         <label class="field">
-          <span>Wallet Terhubung</span>
+          <span data-i18n="lbl_profile_wallet">Wallet Terhubung</span>
           <div class="inline-input">
             <input type="text" id="profileWalletReadonly" readonly />
-            <button id="btnCopyWalletAddr" class="btn btn-secondary btn-sm" type="button">Salin</button>
+            <button id="btnCopyWalletAddr" class="btn btn-secondary btn-sm" type="button" data-i18n="btn_copy">Salin</button>
           </div>
         </label>
       </div>
 
       <div class="btn-row">
-        <button id="btnSaveProfile" class="btn btn-primary btn-full" type="button">Simpan Profil</button>
+        <button id="btnSaveProfile" class="btn btn-primary btn-full" type="button" data-i18n="btn_save_profile">Simpan Profil</button>
       </div>
     </div>
   </div>
@@ -807,15 +811,16 @@
   </script>
 
   <!-- Local Classic Scripts (compatible with both HTTP & file://) -->
-  <script defer src="js/pieces.js?v=3d48"></script>
+  <script defer src="js/i18n.js?v=3d51"></script>
+  <script defer src="js/pieces.js?v=3d50"></script>
   <script defer src="js/pieces-3d.js?v=3d16"></script>
   <script defer src="js/sound.js?v=3d16"></script>
   <script defer src="js/animations.js?v=3d36"></script>
   <script defer src="js/ai-engine.js?v=3d32"></script>
-  <script defer src="js/anticheat.js?v=3d42"></script>
+  <script defer src="js/anticheat.js?v=3d50"></script>
   <script defer src="js/p2p.js?v=3d41"></script>
   <script defer src="js/shido-web3.js?v=3d47"></script>
-  <script defer src="js/board-3d.js?v=3d48"></script>
-  <script defer src="js/app.js?v=3d48"></script>
+  <script defer src="js/board-3d.js?v=3d50"></script>
+  <script defer src="js/app.js?v=3d51"></script>
 </body>
 </html>
