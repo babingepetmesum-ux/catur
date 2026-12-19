@@ -328,7 +328,11 @@
   function getRoleLabel(pieceTypeOrKey) {
     const raw = String(pieceTypeOrKey || "").trim();
     const type = (raw.length === 2 ? raw[1] : raw[0] || "").toLowerCase();
-    return ROLE_LABELS[type] || "";
+    const labels =
+      window.ChessI18n && typeof window.ChessI18n.getRoleLabels === "function"
+        ? window.ChessI18n.getRoleLabels()
+        : ROLE_LABELS;
+    return labels[type] || "";
   }
 
   function getTheme() {

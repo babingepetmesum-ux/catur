@@ -145,14 +145,15 @@
         ? ownMoves.reduce((acc, m) => acc + m.moveTimeMs, 0) / ownMoves.length
         : 0;
 
+      const tr = window.ChessI18n ? (k, v) => window.ChessI18n.t(k, v) : null;
       let riskLevel = "low";
-      let riskLabel = "Aman";
+      let riskLabel = tr ? tr("ac_safe") : "Aman";
       if (this.tabSwitchesOwnTurn >= 5 || this.copyAttempts >= 2) {
         riskLevel = "high";
-        riskLabel = "Curiga Tinggi";
+        riskLabel = tr ? tr("ac_high") : "Curiga Tinggi";
       } else if (this.tabSwitchesOwnTurn >= 2 || this.copyAttempts >= 1) {
         riskLevel = "warn";
-        riskLabel = "Perlu Tinjauan";
+        riskLabel = tr ? tr("ac_warn") : "Perlu Tinjauan";
       }
 
       return {
@@ -249,42 +250,66 @@
       const blurBeforeMoves = moves.filter((m) => Boolean(m && m.tabBlurBeforeMove)).length;
       const sub300ms = times.filter((t) => t < 300).length;
 
+      const tr = window.ChessI18n ? (k, v) => window.ChessI18n.t(k, v) : null;
       const flags = [];
       let score = 0;
 
       if (pgnValid && totalPlies >= 8 && times.length < Math.floor(totalPlies * 0.5)) {
         score += 30;
         flags.push(
-          `Telemetri langkah tidak lengkap (${times.length}/${totalPlies} ply) — indikasi log telemetri dimodifikasi/dihapus.`
+          tr
+            ? tr("audit_flag_missing", { logged: times.length, total: totalPlies })
+            : `Telemetri langkah tidak lengkap (${times.length}/${totalPlies} ply) — indikasi log telemetri dimodifikasi/dihapus.`
         );
       }
 
       if (tabOwn >= 3) {
         score += 35;
-        flags.push(`Sering pindah tab saat giliran sendiri (${tabOwn}x).`);
+        flags.push(
+          tr
+            ? tr("audit_flag_tabs", { n: tabOwn })
+            : `Sering pindah tab saat giliran sendiri (${tabOwn}x).`
+        );
       }
       if (blurBeforeMoves >= 2) {
         score += 30;
-        flags.push(`Terdeteksi ${blurBeforeMoves} langkah dilakukan tepat setelah pindah tab.`);
+        flags.push(
+          tr
+            ? tr("audit_flag_blur", { n: blurBeforeMoves })
+            : `Terdeteksi ${blurBeforeMoves} langkah dilakukan tepat setelah pindah tab.`
+        );
       }
       if (times.length >= 12 && avgMs > 1800 && stdDevMs < 650) {
         score += 25;
         flags.push(
-          `Pola waktu berpikir sangat seragam (rata-rata ${(avgMs / 1000).toFixed(1)}s, stdDev ${(stdDevMs / 1000).toFixed(2)}s) — indikasi copy-engine atau bot.`
+          tr
+            ? tr("audit_flag_uniform", {
+                avg: (avgMs / 1000).toFixed(1),
+                std: (stdDevMs / 1000).toFixed(2)
+              })
+            : `Pola waktu berpikir sangat seragam (rata-rata ${(avgMs / 1000).toFixed(1)}s, stdDev ${(stdDevMs / 1000).toFixed(2)}s) — indikasi copy-engine atau bot.`
         );
       }
       if (times.length >= 10 && sub300ms / times.length > 0.45) {
         score += 20;
-        flags.push(`Banyak langkah ultra-cepat <0.3s (${sub300ms}/${times.length}) — cek kemungkinan skrip otomatis.`);
+        flags.push(
+          tr
+            ? tr("audit_flag_fast", { fast: sub300ms, total: times.length })
+            : `Banyak langkah ultra-cepat <0.3s (${sub300ms}/${times.length}) — cek kemungkinan skrip otomatis.`
+        );
       }
       if (copyTries > 0) {
         score += 15;
-        flags.push(`Percobaan menyalin FEN/PGN saat dikunci (${copyTries}x).`);
+        flags.push(
+          tr
+            ? tr("audit_flag_copy", { n: copyTries })
+            : `Percobaan menyalin FEN/PGN saat dikunci (${copyTries}x).`
+        );
       }
 
-      let verdict = "Aman (Normal)";
-      if (score >= 60) verdict = "Risiko Tinggi (Disarankan Audit Stockfish / Hold Hadiah)";
-      else if (score >= 25) verdict = "Perlu Tinjauan Panitia";
+      let verdict = tr ? tr("audit_verdict_safe") : "Aman (Normal)";
+      if (score >= 60) verdict = tr ? tr("audit_verdict_high") : "Risiko Tinggi (Disarankan Audit Stockfish / Hold Hadiah)";
+      else if (score >= 25) verdict = tr ? tr("audit_verdict_warn") : "Perlu Tinjauan Panitia";
 
       return {
         pgnValid,

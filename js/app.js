@@ -81,8 +81,95 @@
     fantasy34: { tilt: 48, yaw: 34, zoom: 0.90 }
   };
 
-  // DOM helpers
+  // DOM & i18n helpers
   const $ = (id) => document.getElementById(id);
+  const T = (key, vars) => (window.ChessI18n ? window.ChessI18n.t(key, vars) : key);
+  const sideLabel = (col) => (col === "w" ? T("color_white") : T("color_black"));
+  const resolveReasonText = (spec) => {
+    if (spec && typeof spec === "object" && spec.key) {
+      const vars = { ...(spec.vars || {}) };
+      if (vars.sideColor) vars.side = sideLabel(vars.sideColor);
+      return T(spec.key, vars);
+    }
+    return String(spec || "");
+  };
+
+  function syncLangSwitchUI() {
+    const lang = window.ChessI18n ? window.ChessI18n.getLang() : "id";
+    if ($("btnLangId")) {
+      $("btnLangId").classList.toggle("active", lang === "id");
+      $("btnLangId").setAttribute("aria-pressed", String(lang === "id"));
+    }
+    if ($("btnLangEn")) {
+      $("btnLangEn").classList.toggle("active", lang === "en");
+      $("btnLangEn").setAttribute("aria-pressed", String(lang === "en"));
+    }
+  }
+
+  function refreshLanguageUI() {
+    if (window.ChessI18n) window.ChessI18n.applyDom();
+    syncLangSwitchUI();
+    syncCameraUI(false);
+    if ($("p2pDisplayName")) {
+      const curName = $("p2pDisplayName").value.trim();
+      if (!curName || curName === "Pemain" || curName === "Player") {
+        $("p2pDisplayName").value = T("player_default");
+      }
+    }
+    if (window.ShidoWeb3) refreshWalletHeader();
+    updateTourneyPrizePreview();
+    if ($("p2pStatusBox")) {
+      if (state.p2pConnected) {
+        $("p2pStatusBox").textContent = T("p2p_connected_status", {
+          opp: state.p2pOpponentName,
+          side: sideLabel(state.playerColor)
+        });
+      } else if (window.ChessP2P && window.ChessP2P.roomCode) {
+        $("p2pStatusBox").textContent = T("p2p_room_active", {
+          code: window.ChessP2P.roomCode
+        });
+      }
+    }
+    if ($("tournamentList")) renderFilteredTournamentList();
+    renderAutoAuditPanel();
+    if (state.lastBundle && window.AntiCheat) {
+      const refreshedReport = window.AntiCheat.analyzeBundle(state.lastBundle);
+      if (state.lastAutoAudit) state.lastAutoAudit.report = refreshedReport;
+      if ($("auditReportBox") && !$("auditReportBox").classList.contains("hidden")) {
+        renderAuditReport(refreshedReport);
+      }
+      if (state.gameOver && state.mode === "tournament") {
+        renderGameOverAutoAudit();
+      }
+    }
+    if (state.chess) {
+      updateToolbarAndBanners();
+      renderPlayerBars();
+      renderBoard();
+      renderMoves();
+      renderStatusPill();
+    }
+    if (state.gameOver && state.gameResult) {
+      const wc = state.gameResult.winnerColor;
+      if ($("gameOverTitle")) {
+        $("gameOverTitle").textContent =
+          wc === "draw"
+            ? T("modal_res_draw")
+            : wc === "w"
+            ? T("modal_res_w")
+            : T("modal_res_b");
+      }
+      if ($("gameOverDesc")) {
+        $("gameOverDesc").textContent = resolveReasonText(state.gameResult.reasonSpec || state.gameResult.reason);
+      }
+      updateSettlementButtons();
+    }
+    if (state.mode === "tournament" && window.AntiCheat && $("acRiskBadge")) {
+      const m = window.AntiCheat.getLiveMetrics();
+      $("acLockState").textContent = m.lockedPgn ? T("ac_yes") : T("ac_no");
+      $("acRiskBadge").textContent = m.riskLabel;
+    }
+  }
 
   function isClassic2DMode() {
     return Boolean(
@@ -113,9 +200,13 @@
     const key = String(address).toLowerCase();
     const all = loadAllProfiles();
     const raw = all[key] && typeof all[key] === "object" ? all[key] : {};
-    const defaultName = `Pemain ${String(address).slice(2, 6).toUpperCase()}`;
+    const defaultName = `${T("player_default")} ${String(address).slice(2, 6).toUpperCase()}`;
     const name = String(raw.name || "").trim().slice(0, 24) || defaultName;
-    const title = String(raw.title || "").trim().slice(0, 36) || "Ksatria MySatpam";
+    const rawTitle = String(raw.title || "").trim().slice(0, 36);
+    const title =
+      !rawTitle || rawTitle === "Ksatria MySatpam" || rawTitle === "MySatpam Knight"
+        ? T("profile_default_title")
+        : rawTitle;
     const st = raw.stats && typeof raw.stats === "object" ? raw.stats : {};
     const stats = {
       games: Math.max(0, Number(st.games) || 0),
@@ -261,7 +352,7 @@
   function startNewGame(config = {}) {
     const Chess = window.ShidoLibs && window.ShidoLibs.Chess;
     if (!Chess) {
-      showToast("Library chess.js belum termuat. Periksa koneksi internet.", "err");
+      showToast(T("err_chess_not_loaded"), "err");
       return;
     }
 
@@ -368,9 +459,9 @@
 
     btnW.disabled = isLockedOnline && activeSide !== "w";
     btnB.disabled = isLockedOnline && activeSide !== "b";
-    const lockTitle = isLockedOnline ? "Warna ditentukan oleh sesi P2P / Turnamen" : "";
-    btnW.title = lockTitle || "Bermain sebagai Catur Putih";
-    btnB.title = lockTitle || "Bermain sebagai Catur Hitam";
+    const lockTitle = isLockedOnline ? T("side_locked_p2p_title") : "";
+    btnW.title = lockTitle || T("play_as_white");
+    btnB.title = lockTitle || T("play_as_black");
   }
 
   function updateToolbarAndBanners() {
@@ -382,9 +473,7 @@
       state.mode === "tournament" || (isOnlineOrTourney && !state.p2pConnected);
     const undoHidden = state.mode === "tournament";
     $("btnFlipBoard").disabled = sideLocked;
-    $("btnFlipBoard").title = sideLocked
-      ? "Warna bidak dikunci selama laga online"
-      : "Tukar sisi warna bidak (Putih / Hitam)";
+    $("btnFlipBoard").title = sideLocked ? T("tb_flip_locked") : T("tb_flip_title");
     $("btnUndo").disabled = undoDisabled;
     $("btnUndo").classList.toggle("hidden", undoHidden);
     if ($("btnFsUndo")) {
@@ -430,7 +519,7 @@
       if (state.whiteTimeMs <= 0) {
         state.whiteTimeMs = 0;
         renderClocks();
-        if (!isServerClock) finishGame("b", "Waktu Putih habis (Flagging).");
+        if (!isServerClock) finishGame("b", { key: "res_timeout_flag", vars: { sideColor: "w" } });
         return;
       }
     } else {
@@ -438,7 +527,7 @@
       if (state.blackTimeMs <= 0) {
         state.blackTimeMs = 0;
         renderClocks();
-        if (!isServerClock) finishGame("w", "Waktu Hitam habis (Flagging).");
+        if (!isServerClock) finishGame("w", { key: "res_timeout_flag", vars: { sideColor: "b" } });
         return;
       }
     }
@@ -654,27 +743,29 @@
 
     if (state.chess.isCheckmate()) {
       const winner = state.chess.turn() === "w" ? "b" : "w";
-      const label = winner === "w" ? "Putih" : "Hitam";
-      finishGame(winner, `Skakmat! ${label} menang.`);
+      finishGame(winner, { key: "res_checkmate", vars: { sideColor: winner } });
       return true;
     }
 
-    let drawReason = "Permainan berakhir remis.";
-    if (state.chess.isStalemate()) drawReason = "Remis karena Pat (Stalemate).";
-    else if (state.chess.isThreefoldRepetition()) drawReason = "Remis karena Pengulangan Posisi 3x.";
-    else if (state.chess.isInsufficientMaterial()) drawReason = "Remis karena Materi Tidak Mencukupi.";
-    else if (state.chess.isDraw()) drawReason = "Remis (Aturan 50 Langkah).";
+    let drawReason = { key: "res_draw_default" };
+    if (state.chess.isStalemate()) drawReason = { key: "res_stalemate" };
+    else if (state.chess.isThreefoldRepetition()) drawReason = { key: "res_threefold" };
+    else if (state.chess.isInsufficientMaterial()) drawReason = { key: "res_insufficient" };
+    else if (state.chess.isDraw()) drawReason = { key: "res_50moves" };
 
     finishGame("draw", drawReason);
     return true;
   }
 
-  async function finishGame(winnerColor, reason) {
+  async function finishGame(winnerColor, reasonInput) {
     if (state.gameOver) return;
     state.gameOver = true;
     state.aiThinking = false;
     stopClock();
     window.ChessSound.playGameOver();
+
+    const reasonSpec = typeof reasonInput === "object" && reasonInput?.key ? reasonInput : null;
+    const reason = resolveReasonText(reasonSpec || reasonInput);
 
     const pgn = state.chess.pgn();
     state.lastBundle = window.AntiCheat.exportBundle(pgn, {
@@ -694,9 +785,9 @@
       const entry = {
         id: `local-${Date.now()}`,
         tournamentId: state.activeTournament ? state.activeTournament.id : null,
-        tournamentTitle: state.activeTournament?.title || "Kejuaraan Shido",
+        tournamentTitle: state.activeTournament?.title || T("tourney_title"),
         matchId: state.activeMatchId || 1,
-        opponent: state.p2pOpponentName || "Lawan",
+        opponent: state.p2pOpponentName || T("opponent_default"),
         winnerColor,
         report: autoReport,
         serverMatchAudit: state.lastServerMatchAudit || null,
@@ -743,17 +834,17 @@
       else winnerAddr = oppAddr;
     }
 
-    state.gameResult = { winnerColor, winnerAddr, reason };
+    state.gameResult = { winnerColor, winnerAddr, reason, reasonSpec };
     recordProfileGameOutcome(winnerColor);
     renderAll();
 
     // Populate modal
     $("gameOverTitle").textContent =
       winnerColor === "draw"
-        ? "Hasil: Remis (1/2 - 1/2)"
+        ? T("modal_res_draw")
         : winnerColor === "w"
-        ? "Putih Menang!"
-        : "Hitam Menang!";
+        ? T("modal_res_w")
+        : T("modal_res_b");
     $("gameOverDesc").textContent = reason;
 
     const settleBox = $("settlementBox");
@@ -777,9 +868,7 @@
       }
       $("settlementPgnHash").textContent = pgnHash;
       $("settlementLog").textContent =
-        winnerColor === "draw"
-          ? "Pertandingan Remis! Klik 'Tanda Tangan Hasil' untuk membagi hadiah 50/50 via EIP-712."
-          : "Klik 'Tanda Tangan Hasil' untuk menandatangani pesan EIP-712 (gratis gas), lalu kirim ke Shido.";
+        winnerColor === "draw" ? T("settlement_draw_hint") : T("settlement_win_hint");
       $("btnSubmitResult").disabled = true;
     } else {
       settleBox.classList.add("hidden");
@@ -882,7 +971,7 @@
     if ($("btnToggleOrbitMode")) {
       $("btnToggleOrbitMode").disabled = is2DSkin;
       $("btnToggleOrbitMode").classList.toggle("active", !is2DSkin && cam.orbitMode);
-      $("btnToggleOrbitMode").textContent = !is2DSkin && cam.orbitMode ? "Geser Aktif" : "Geser";
+      $("btnToggleOrbitMode").textContent = !is2DSkin && cam.orbitMode ? T("cam_orbit_active") : T("cam_orbit");
     }
 
     if (save && !is2DSkin) {
@@ -1134,7 +1223,7 @@
       !state.p2pConnected;
     if (waitingPeer) {
       overlay.classList.remove("hidden");
-      overlay.textContent = "Menunggu lawan bergabung ke room P2P...";
+      overlay.textContent = T("overlay_waiting_p2p");
     } else {
       overlay.classList.add("hidden");
     }
@@ -1363,33 +1452,38 @@
     const turn = state.chess.turn();
 
     const getNameForColor = (col) => {
+      const oppName = state.p2pConnected || state.opponentWallet
+        ? state.p2pOpponentName
+        : T("waiting_opponent");
       if (state.mode === "ai") {
-        const diffMap = { 1: "Mudah", 2: "Menengah", 3: "Sulit" };
+        const diffText = T(`diff_${state.aiDifficulty}`) || T("diff_2");
         return col === state.aiColor
-          ? `Komputer (${diffMap[state.aiDifficulty] || "Klub"})${state.aiThinking ? " • Berpikir..." : ""}`
-          : "Anda";
+          ? `${T("comp_label", { diff: diffText })}${state.aiThinking ? T("thinking_suffix") : ""}`
+          : T("you");
       }
       if (state.mode === "casual-local") {
-        return col === "w" ? "Pemain Putih" : "Pemain Hitam";
+        return col === "w" ? T("player_white_label") : T("player_black_label");
       }
       if (state.mode === "casual-p2p") {
-        return col === state.playerColor ? "Anda" : state.p2pOpponentName;
+        return col === state.playerColor ? T("you") : oppName;
       }
       if (state.mode === "tournament") {
-        return col === state.playerColor ? "Anda" : state.p2pOpponentName;
+        return col === state.playerColor ? T("you") : oppName;
       }
-      return col === "w" ? "Putih" : "Hitam";
+      return sideLabel(col);
     };
 
     const subText = (col) => {
-      const side = col === "w" ? "Putih" : "Hitam";
+      const side = sideLabel(col);
       const net =
         state.mode === "tournament"
-          ? "Shido Chain"
+          ? T("status_chain")
           : state.mode === "casual-p2p"
-          ? "Online P2P"
-          : "Offline";
-      return `${side} • ${net}`;
+          ? T("status_p2p")
+          : state.mode === "ai" && col === state.playerColor
+          ? T("ready_to_play")
+          : T("status_offline");
+      return T("side_sub", { side, net });
     };
 
     const renderBarPiece = (el, col) => {
@@ -1490,7 +1584,7 @@
     if (!state.chess) return;
     const history = state.chess.history();
     if (!history.length) {
-      listEl.innerHTML = `<div class="muted center-empty">Belum ada langkah.</div>`;
+      listEl.innerHTML = `<div class="muted center-empty">${escapeHtml(T("moves_empty"))}</div>`;
       return;
     }
 
@@ -1509,11 +1603,11 @@
     const el = $("gameStatusBadge");
     if (!state.chess) return;
     if (state.gameOver) {
-      el.textContent = "Selesai";
+      el.textContent = T("status_finished");
       return;
     }
-    const turnText = state.chess.turn() === "w" ? "Giliran Putih" : "Giliran Hitam";
-    el.textContent = state.chess.inCheck() ? `${turnText} (Skak!)` : turnText;
+    const turnText = state.chess.turn() === "w" ? T("turn_white") : T("turn_black");
+    el.textContent = state.chess.inCheck() ? T("check_suffix", { turn: turnText }) : turnText;
   }
 
   // ---------- P2P Integration ----------
@@ -1669,9 +1763,10 @@
           } catch (_) {}
         }
 
-        $("p2pStatusBox").textContent = `Terhubung dengan ${state.p2pOpponentName} • Anda main sebagai ${
-          state.playerColor === "w" ? "Putih" : "Hitam"
-        }.`;
+        $("p2pStatusBox").textContent = T("p2p_connected_status", {
+          opp: state.p2pOpponentName,
+          side: sideLabel(state.playerColor)
+        });
         $("p2pChatBox").classList.remove("hidden");
         updateToolbarAndBanners();
         renderAll();
@@ -1707,13 +1802,13 @@
         switch (data.kind) {
           case "resign":
             if (state.gameOver) break;
-            finishGame(state.playerColor, "Lawan menyerah.");
+            finishGame(state.playerColor, { key: "res_opp_resign" });
             break;
           case "offer_draw":
             if (state.gameOver || !canShowPeerPrompt()) break;
-            if (confirm(`${state.p2pOpponentName} mengajak Remis. Setuju?`)) {
+            if (confirm(T("p2p_draw_offer_confirm", { opp: state.p2pOpponentName }))) {
               window.ChessP2P.sendControl({ kind: "accept_draw" });
-              finishGame("draw", "Kedua pemain sepakat Remis.");
+              finishGame("draw", { key: "p2p_draw_agreed_both" });
             } else {
               window.ChessP2P.sendControl({ kind: "decline_draw" });
             }
@@ -1721,7 +1816,7 @@
           case "accept_draw":
             if (state.gameOver || !state.drawOfferPending) break;
             state.drawOfferPending = false;
-            finishGame("draw", "Lawan menyetujui tawaran Remis.");
+            finishGame("draw", { key: "res_draw_agreed" });
             break;
           case "decline_draw":
             if (!state.drawOfferPending) break;
@@ -1738,7 +1833,7 @@
             ) {
               break;
             }
-            if (confirm(`${state.p2pOpponentName} meminta Undo 1 langkah terakhir. Izinkan?`)) {
+            if (confirm(T("p2p_undo_req_confirm", { opp: state.p2pOpponentName }))) {
               state.chess.undo();
               syncLastMoveFromHistory();
               renderAll();
@@ -1765,7 +1860,7 @@
             if (state.mode !== "casual-p2p") break;
             if (!state.gameOver) {
               if (!canShowPeerPrompt()) break;
-              if (!confirm(`${state.p2pOpponentName} meminta mulai ulang permainan. Setuju?`)) {
+              if (!confirm(T("p2p_rematch_confirm", { opp: state.p2pOpponentName }))) {
                 break;
               }
             }
@@ -1878,7 +1973,7 @@
   async function joinP2PRoom(roomCode, modeName, isHost, timeControl) {
     try {
       state.p2pConnected = false;
-      state.p2pOpponentName = "Menunggu Lawan...";
+      state.p2pOpponentName = T("waiting_opponent");
       state.opponentWallet = null;
       state.lockedPeerId = null;
       state.remoteSeq = 0;
@@ -1887,14 +1982,14 @@
         playerColor: isHost ? "w" : "b",
         timeControl: timeControl || "300|0"
       });
-      $("p2pStatusBox").textContent = "Menghubungkan ke relay P2P (Trystero/Nostr)...";
+      $("p2pStatusBox").textContent = T("p2p_connecting_status");
 
       const activeProf = getActiveWalletProfile();
       await window.ChessP2P.join(roomCode, {
         displayName:
           (activeProf && activeProf.name) ||
           sanitizeText($("p2pDisplayName").value, 24) ||
-          "Pemain",
+          T("player_default"),
         isHost,
         walletAddress: window.ShidoWeb3.account,
         getWalletAddress: () => window.ShidoWeb3.account,
@@ -1905,8 +2000,8 @@
       });
 
       $("btnCopyInvite").disabled = false;
-      $("p2pStatusBox").textContent = `Room "${roomCode}" aktif. Bagikan link undangan ke teman Anda!`;
-      showToast(`Masuk room P2P: ${roomCode}`);
+      $("p2pStatusBox").textContent = T("p2p_room_active", { code: roomCode });
+      showToast(T("p2p_joined_toast", { code: roomCode }));
     } catch (err) {
       showToast(`Gagal menghubungkan P2P: ${err.message}`, "err");
       $("p2pStatusBox").textContent = `Gagal P2P: ${err.message}`;
@@ -2083,19 +2178,19 @@
   async function openSponsorModal(t) {
     const w3 = window.ShidoWeb3;
     if (!w3.account || w3.isWatchOnly || !window.ethereum) {
-      showToast(
-        "Hubungkan wallet Web3 (MetaMask / DApp Browser Shido Wallet) untuk mengirim donasi hadiah.",
-        "warn"
-      );
+      showToast(T("wallet_required_sponsor"), "warn");
       return;
     }
     state.pendingSponsorTournamentId = t.id;
     const prof = getActiveWalletProfile();
     if ($("sponsorModalTitle")) {
-      $("sponsorModalTitle").textContent = `Tambah Hadiah #${t.id}`;
+      $("sponsorModalTitle").textContent = T("sponsor_title_id", { id: t.id });
     }
     if ($("sponsorModalDesc")) {
-      $("sponsorModalDesc").textContent = `Tambah total hadiah "${t.title}" (saat ini ${formatAmountShido(t.prizePool)}).`;
+      $("sponsorModalDesc").textContent = T("sponsor_desc_id", {
+        title: t.title,
+        prize: formatAmountShido(t.prizePool)
+      });
     }
     if ($("sponsorAmountInput")) $("sponsorAmountInput").value = "10";
     document.querySelectorAll(".sponsor-donate-chip").forEach((c) => {
@@ -2110,7 +2205,7 @@
   async function initiateClaimPrize(t) {
     const w3 = window.ShidoWeb3;
     if (!w3.account) {
-      showToast("Hubungkan wallet terlebih dahulu.", "warn");
+      showToast(T("wallet_required_tourney"), "warn");
       return;
     }
 
@@ -2119,8 +2214,8 @@
       state.pendingClaimTournamentId = t.id;
       if ($("claimGasPrizeText")) {
         $("claimGasPrizeText").innerHTML = w3.isWatchOnly
-          ? `Mode Watch-Only terdeteksi · Buka dari <strong>DApp Browser Shido Wallet</strong>`
-          : `Saldo gas Anda saat ini: <strong>${balanceStr} SHIDO</strong>`;
+          ? T("claim_watch_html")
+          : T("claim_gas_bal_html", { bal: escapeHtml(balanceStr) });
       }
       if ($("claimGasWalletAddr")) $("claimGasWalletAddr").value = w3.account;
       if ($("claimGasModal")) $("claimGasModal").classList.remove("hidden");
@@ -2145,30 +2240,27 @@
       return;
     }
     msgEl.innerHTML = isWatchOnly
-      ? `Mode <strong>Watch-Only</strong> hanya bisa melihat daftar. Untuk ikut turnamen, hubungkan wallet Web3 dengan saldo SHIDO (atau main gratis <strong>Komputer</strong> / <strong>1 vs 1 Manusia</strong>):`
-      : `Saldo Anda <strong>${escapeHtml(balanceStr)} SHIDO</strong> — belum mencukupi untuk gas fee kejuaraan (~0,005 SHIDO). Tanpa saldo SHIDO, silakan main mode gratis berikut:`;
+      ? T("nogas_watch_html")
+      : T("nogas_low_html", { bal: escapeHtml(balanceStr) });
     banner.classList.remove("hidden");
   }
 
-  async function ensureTourneyGasOrRedirect(requiredShido = "0", actionLabel = "mengikuti turnamen") {
+  async function ensureTourneyGasOrRedirect(requiredShido = "0") {
     const w3 = window.ShidoWeb3;
     if (!w3.account) {
-      showToast("Hubungkan wallet Web3 dengan saldo SHIDO terlebih dahulu.", "warn");
+      showToast(T("wallet_required_tourney"), "warn");
       return false;
     }
     if (w3.isWatchOnly || !window.ethereum) {
       updateTourneyNoGasBanner({ hasGas: false, balanceStr: "0", isWatchOnly: true });
-      showToast(
-        "Turnamen membutuhkan tanda tangan wallet Web3 & saldo SHIDO. Tanpa saldo, silakan main vs Komputer atau 1 vs 1 Manusia.",
-        "warn"
-      );
+      showToast(T("toast_watch_blocked"), "warn");
       return false;
     }
     const bal = await w3.checkShidoBalance({ requiredShido, minGasShido: "0.005" });
     if (!bal.ok) {
       updateTourneyNoGasBanner({ hasGas: bal.hasGas, balanceStr: bal.balanceStr, isWatchOnly: false });
       showToast(
-        `Saldo Anda ${bal.balanceStr} SHIDO (perlu min ~${bal.neededStr} SHIDO untuk ${actionLabel}). Tanpa saldo SHIDO, gunakan mode Komputer atau 1 vs 1 Manusia.`,
+        T("toast_low_shido", { bal: bal.balanceStr, needed: bal.neededStr }),
         "warn"
       );
       return false;
@@ -2181,7 +2273,7 @@
     if (!ok) return;
     try {
       await window.ShidoWeb3.joinTournament(t);
-      showToast("Berhasil bergabung ke turnamen!");
+      showToast(T("toast_tourney_joined"));
       if (window.ShidoWeb3.tournamentServerUrl) {
         await connectTournamentSocket().catch(() => {});
       }
@@ -2202,19 +2294,19 @@
     const s = Math.max(0, Math.floor(Number(sec) || 0));
     if (s >= 86400 && s % 86400 === 0) {
       const hours = Math.round(s / 3600);
-      return hours === 24 ? "24 Jam" : `${Math.round(s / 86400)} Hari`;
+      return hours === 24 ? T("dur_24h") : T("dur_days", { n: Math.round(s / 86400) });
     }
     if (s >= 3600) {
       const h = Math.floor(s / 3600);
       const m = Math.floor((s % 3600) / 60);
-      return m > 0 ? `${h}j ${m}m` : `${h} Jam`;
+      return m > 0 ? T("dur_hm", { h, m }) : T("dur_h", { h });
     }
     if (s >= 60) {
       const m = Math.floor(s / 60);
       const rem = s % 60;
-      return rem > 0 ? `${m}m ${rem}d` : `${m} Menit`;
+      return rem > 0 ? T("dur_ms", { m, rem }) : T("dur_m", { m });
     }
-    return `${s} Detik`;
+    return T("dur_s", { s });
   }
 
   function updateTourneyPrizePreview() {
@@ -2240,8 +2332,8 @@
 
     if (total <= 0) {
       box.innerHTML = `
-        <div class="prize-preview-main">Turnamen Persahabatan <strong>(Gratis)</strong></div>
-        <div class="prize-preview-sub">Tanpa biaya tiket masuk · Tetap diawasi sistem anti-cheat</div>
+        <div class="prize-preview-main">${T("preview_friendly_main")}</div>
+        <div class="prize-preview-sub">${T("preview_friendly_sub")}</div>
       `;
       return;
     }
@@ -2249,22 +2341,22 @@
     const totalFmt = formatAmountShido(total);
     const sourceNote =
       fee === 0 && sponsor > 0
-        ? `Sponsor penuh (${formatAmountShido(sponsor)}) · Tiket Gratis (Cukup Gas SHIDO)`
+        ? T("preview_src_sponsor", { amt: formatAmountShido(sponsor) })
         : sponsor > 0
-        ? `Sponsor ${formatAmountShido(sponsor)} + Tiket ${players} pemain`
-        : `Dari tiket ${players} peserta`;
+        ? T("preview_src_mixed", { amt: formatAmountShido(sponsor), n: players })
+        : T("preview_src_fees", { n: players });
 
     if (players === 2) {
       box.innerHTML = `
-        <div class="prize-preview-main">Estimasi Total Hadiah: <strong>${totalFmt}</strong></div>
-        <div class="prize-preview-sub">${sourceNote} · Pemenang 100% (50/50 bila remis)</div>
+        <div class="prize-preview-main">${T("preview_est_main", { total: totalFmt })}</div>
+        <div class="prize-preview-sub">${T("preview_est_2p", { src: sourceNote })}</div>
       `;
     } else {
       const first = formatAmountShido(parseFloat((total * 0.7).toFixed(4)));
       const second = formatAmountShido(parseFloat((total - parseFloat((total * 0.7).toFixed(4))).toFixed(4)));
       box.innerHTML = `
-        <div class="prize-preview-main">Estimasi Total Hadiah: <strong>${totalFmt}</strong></div>
-        <div class="prize-preview-sub">${sourceNote} · Juara 1: ${first} (70%) · Juara 2: ${second} (30%)</div>
+        <div class="prize-preview-main">${T("preview_est_main", { total: totalFmt })}</div>
+        <div class="prize-preview-sub">${T("preview_est_mp", { src: sourceNote, first, second })}</div>
       `;
     }
   }
@@ -2283,9 +2375,9 @@
       const prof = getWalletProfile(w3.account);
 
       dot.className = "dot online";
-      label.textContent = "Disconnect";
+      label.textContent = T("disconnect");
       walletBtn.classList.add("is-connected");
-      walletBtn.title = `Putuskan koneksi ${w3.shortAddress(w3.account)}`;
+      walletBtn.title = T("wallet_disconnect_hint", { addr: w3.shortAddress(w3.account) });
       if (connectHint) connectHint.classList.add("hidden");
       if (p2pNameField) p2pNameField.classList.add("hidden");
       if (p2pHostRow) p2pHostRow.classList.add("single-col");
@@ -2325,9 +2417,9 @@
       }
     } else {
       dot.className = "dot offline";
-      label.textContent = "Connect";
+      label.textContent = T("connect");
       walletBtn.classList.remove("is-connected");
-      walletBtn.title = "Hubungkan Wallet Web3 untuk fitur profil & kejuaraan";
+      walletBtn.title = T("wallet_connect_hint");
       if (connectHint) connectHint.classList.remove("hidden");
       if ($("tourneyNoGasBanner")) $("tourneyNoGasBanner").classList.add("hidden");
       if (p2pNameField) p2pNameField.classList.remove("hidden");
@@ -2338,7 +2430,7 @@
 
       if ($("btnCreateTourney")) {
         $("btnCreateTourney").disabled = true;
-        $("btnCreateTourney").title = "Hubungkan wallet lewat tombol Connect di header terlebih dahulu";
+        $("btnCreateTourney").title = T("connect_hdr_tooltip");
       }
     }
 
@@ -2346,8 +2438,6 @@
       renderPlayerBars();
     }
   }
-
-  const TOURNEY_STATUS_NAMES = ["Menunggu Pemain", "Sedang Bertanding", "Selesai", "Dibatalkan"];
 
   function isTournamentActionableOrActive(t, myId) {
     if (t.status === 0 || t.status === 1) return true;
@@ -2401,27 +2491,27 @@
     const poolNum = Number(t.prizePool || 0);
     const sponsorNum = Number(t.sponsorPool || 0);
     const targetPool = parseFloat((sponsorNum + feeNum * t.maxPlayers).toFixed(4));
-    const feeLabel = feeNum <= 0 ? "Gratis" : formatAmountShido(t.entryFee);
+    const feeLabel = feeNum <= 0 ? T("fee_free") : formatAmountShido(t.entryFee);
     const prizeLabel =
       t.status === 0 && poolNum < targetPool && targetPool > 0
         ? `${formatAmountShido(targetPool)}`
         : targetPool <= 0 && poolNum <= 0
-        ? "Persahabatan"
+        ? T("lbl_friendly")
         : formatAmountShido(t.prizePool);
     const formatLabel =
       t.format === 1
-        ? `Swiss (${t.maxPlayers}P)`
+        ? T("t_fmt_swiss", { n: t.maxPlayers })
         : t.maxPlayers === 2
-        ? "Duel 1 vs 1"
-        : `Gugur (${t.maxPlayers}P)`;
+        ? T("t_fmt_duel")
+        : T("t_fmt_ko", { n: t.maxPlayers });
     const timeLabel = formatTimeControlLabel(t.timeControl);
     const srvState = state.tourneyServerStates[t.id] || null;
     const fillPct = Math.min(100, Math.round((t.players.length / Math.max(1, t.maxPlayers)) * 100));
 
     const rolePill = joined
-      ? `<span class="role-badge joined">Terdaftar</span>`
+      ? `<span class="role-badge joined">${escapeHtml(T("lbl_registered"))}</span>`
       : isArbiter && !isCreator
-      ? `<span class="role-badge arbiter">Wasit</span>`
+      ? `<span class="role-badge arbiter">${escapeHtml(T("lbl_arbiter_badge"))}</span>`
       : "";
 
     const progressHtml =
@@ -2429,8 +2519,8 @@
         ? `
           <div class="tourney-slot-wrap">
             <div class="tourney-slot-label">
-              <span>Peserta Terdaftar</span>
-              <strong>${t.players.length} / ${t.maxPlayers} Pemain</strong>
+              <span>${escapeHtml(T("lbl_reg_players"))}</span>
+              <strong>${escapeHtml(T("lbl_players_count", { cur: t.players.length, max: t.maxPlayers }))}</strong>
             </div>
             <div class="tourney-slot-track"><div class="tourney-slot-fill" style="width:${fillPct}%"></div></div>
           </div>
@@ -2444,13 +2534,13 @@
           <span class="tourney-title">${escapeHtml(t.title)}</span>
           ${rolePill}
         </div>
-        <span class="tag ${statusTag}">${TOURNEY_STATUS_NAMES[t.status] || "Terbuka"}</span>
+        <span class="tag ${statusTag}">${escapeHtml(T(`t_status_${t.status}`))}</span>
       </div>
       <div class="tourney-highlights">
-        <div class="t-stat-pill"><span>Total Hadiah</span><strong>${prizeLabel}</strong></div>
-        <div class="t-stat-pill"><span>Tiket Masuk</span><strong>${feeLabel}</strong></div>
-        <div class="t-stat-pill"><span>Format &amp; Jam</span><strong>${formatLabel} · ${escapeHtml(timeLabel)}</strong></div>
-        <div class="t-stat-pill"><span>Periksa</span><strong>${formatDurationHuman(t.auditWindowSeconds)}</strong></div>
+        <div class="t-stat-pill"><span>${escapeHtml(T("lbl_total_prize"))}</span><strong>${prizeLabel}</strong></div>
+        <div class="t-stat-pill"><span>${escapeHtml(T("lbl_ticket"))}</span><strong>${feeLabel}</strong></div>
+        <div class="t-stat-pill"><span>${escapeHtml(T("lbl_fmt_time"))}</span><strong>${escapeHtml(formatLabel)} · ${escapeHtml(timeLabel)}</strong></div>
+        <div class="t-stat-pill"><span>${escapeHtml(T("lbl_inspect"))}</span><strong>${formatDurationHuman(t.auditWindowSeconds)}</strong></div>
       </div>
       ${progressHtml}
     `;
@@ -2464,21 +2554,21 @@
     if (t.status === 0) {
       const seatsLeft = Math.max(0, t.maxPlayers - t.players.length);
       if (joined) {
-        helperNote.textContent = `Anda sudah terdaftar. Menunggu ${seatsLeft} pemain lagi atau Panitia memulai turnamen.`;
+        helperNote.textContent = T("t_open_joined", { seats: seatsLeft });
       } else if (isArbiter) {
-        helperNote.textContent = "Anda terdaftar sebagai panitia/wasit pada turnamen ini (tidak ikut bermain).";
+        helperNote.textContent = T("t_open_arbiter");
       } else if (feeNum <= 0) {
-        helperNote.textContent = `Tiket gratis (wajib saldo SHIDO untuk gas fee jaringan). Tersisa ${seatsLeft} slot pemain.`;
+        helperNote.textContent = T("t_open_free", { seats: seatsLeft });
       } else {
-        helperNote.textContent = `Tersisa ${seatsLeft} slot pemain. Pertandingan dibuka saat kuota penuh atau dimulai Panitia.`;
+        helperNote.textContent = T("t_open_paid", { seats: seatsLeft });
       }
       card.appendChild(helperNote);
 
-      const joinLabel = feeNum <= 0 ? "Gabung (Gas SHIDO)" : `Gabung (${feeLabel})`;
+      const joinLabel = feeNum <= 0 ? T("lbl_join_gas") : T("lbl_join_fee", { fee: feeLabel });
       if (!myId) {
         const btn = makeActionBtn(joinLabel, "btn btn-primary btn-sm", () => {});
         btn.disabled = true;
-        btn.title = "Hubungkan wallet bersaldo SHIDO di kanan atas untuk mendaftar";
+        btn.title = T("connect_hdr_tooltip");
         btnRow.appendChild(btn);
       } else if (!joined && !isArbiter) {
         btnRow.appendChild(
@@ -2494,7 +2584,7 @@
         t.players.length < t.maxPlayers
       ) {
         btnRow.appendChild(
-          makeActionBtn(`Mulai Sekarang (${t.players.length}P)`, "btn btn-gold btn-sm", async () => {
+          makeActionBtn(T("lbl_start_now", { n: t.players.length }), "btn btn-gold btn-sm", async () => {
             if (!confirm(`Mulai turnamen dengan ${t.players.length} peserta yang sudah terdaftar?`)) return;
             if (window.ShidoWeb3.tournamentServerUrl) {
               try {
@@ -2522,7 +2612,7 @@
 
       if (isCreator || isArbiter) {
         btnRow.appendChild(
-          makeActionBtn("Batalkan Turnamen", "btn btn-danger btn-sm", () => {
+          makeActionBtn(T("lbl_cancel_tourney"), "btn btn-danger btn-sm", () => {
             if (!confirm("Batalkan turnamen ini? Semua peserta & dana sponsor dapat ditarik kembali.")) return;
             runTourneyTx(() => window.ShidoWeb3.cancelTournament(t.id), "Turnamen dibatalkan!");
           })
@@ -2530,7 +2620,7 @@
       }
       if (nowSec >= t.createdAt + 7 * 86400) {
         btnRow.appendChild(
-          makeActionBtn("Buka Refund Kedaluwarsa", "btn btn-secondary btn-sm", () =>
+          makeActionBtn(T("lbl_expire_refund"), "btn btn-secondary btn-sm", () =>
             runTourneyTx(
               () => window.ShidoWeb3.expireStalledTournament(t.id),
               "Turnamen kedaluwarsa dibatalkan, tiket siap ditarik kembali!"
@@ -2555,17 +2645,27 @@
           const gotBye = Boolean(myId && curRound && sameAddr(curRound.byePlayer, myId));
 
           if (br.finished) {
-            helperNote.textContent = "Seluruh ronde selesai — audit Stockfish & pengesahan juara berjalan otomatis di server.";
+            helperNote.textContent = T("t_act_finished");
           } else if (myMatch && myMatch.status === "pending") {
             const isW = sameAddr(myMatch.playerWhite, myId);
             const opp = isW ? myMatch.playerBlack : myMatch.playerWhite;
-            helperNote.textContent = `Ronde ${br.currentRound}/${br.totalRounds} · Meja otomatis #${myMatch.table}: Anda (${isW ? "Putih" : "Hitam"}) vs ${window.ShidoWeb3.shortAddress(opp)}.`;
+            helperNote.textContent = T("t_act_pending", {
+              cur: br.currentRound,
+              tot: br.totalRounds,
+              table: myMatch.table,
+              side: isW ? T("color_white") : T("color_black"),
+              opp: window.ShidoWeb3.shortAddress(opp)
+            });
           } else if (gotBye) {
-            helperNote.textContent = `Ronde ${br.currentRound}/${br.totalRounds}: Anda mendapat BYE (+1 poin otomatis). Menunggu ronde berikutnya.`;
+            helperNote.textContent = T("t_act_bye", { cur: br.currentRound, tot: br.totalRounds });
           } else if (myMatch && myMatch.status === "settled") {
-            helperNote.textContent = `Ronde ${br.currentRound}/${br.totalRounds}: Laga Anda sudah selesai. Menunggu meja lain selesai.`;
+            helperNote.textContent = T("t_act_settled", { cur: br.currentRound, tot: br.totalRounds });
           } else {
-            helperNote.textContent = `Ronde ${br.currentRound}/${br.totalRounds} sedang berlangsung (Matchmaking ${t.format === 1 ? "Swiss" : "Gugur"} Otomatis).`;
+            helperNote.textContent = T("t_act_running", {
+              cur: br.currentRound,
+              tot: br.totalRounds,
+              fmt: t.format === 1 ? "Swiss" : T("fmt_knockout")
+            });
           }
           card.appendChild(helperNote);
 
@@ -2586,7 +2686,7 @@
           if (joined && window.ShidoWeb3.tournamentServerUrl) {
             btnRow.appendChild(
               makeActionBtn(
-                state.tourneySocket?.connected ? "Sinkronkan Papan Laga" : "Masuk Meja Otomatis",
+                state.tourneySocket?.connected ? T("lbl_sync_board") : T("lbl_join_auto_table"),
                 "btn btn-gold btn-sm",
                 async () => {
                   try {
@@ -2602,7 +2702,7 @@
 
           if ((isArbiter || isCreator) && br.finished && !srvState.finalizedOnChain && window.ShidoWeb3.tournamentServerUrl) {
             btnRow.appendChild(
-              makeActionBtn("Sahkan Juara Sekarang (Cadangan)", "btn btn-primary btn-sm", async () => {
+              makeActionBtn(T("lbl_finalize_fallback"), "btn btn-primary btn-sm", async () => {
                 try {
                   const authToken = await ensureTournamentAuthToken();
                   const res = await fetch(`${window.ShidoWeb3.tournamentServerUrl}/api/tournaments/${t.id}/audit-finalize`, {
@@ -2622,13 +2722,13 @@
           }
         } else {
           helperNote.textContent = window.ShidoWeb3.tournamentServerUrl
-            ? "Turnamen aktif! Klik Sinkronkan Pairing untuk mengaktifkan ronde otomatis."
-            : "Turnamen Swiss/Multi-Pemain aktif. Hubungkan URL Server Turnamen di Pengaturan Lanjutan untuk pairing otomatis.";
+            ? T("t_act_nosrv")
+            : T("t_act_need_srv");
           card.appendChild(helperNote);
 
           if (window.ShidoWeb3.tournamentServerUrl) {
             btnRow.appendChild(
-              makeActionBtn("Aktifkan Pairing Otomatis", "btn btn-gold btn-sm", async () => {
+              makeActionBtn(T("lbl_activate_pairing"), "btn btn-gold btn-sm", async () => {
                 try {
                   await fetch(`${window.ShidoWeb3.tournamentServerUrl}/api/tournaments/${t.id}/sync-active`, {
                     method: "POST"
@@ -2645,7 +2745,7 @@
       } else if (joined) {
         const myIdx = t.players.findIndex((p) => sameAddr(p, myId));
         if (t.maxPlayers >= 4) {
-          helperNote.textContent = "Pilih nomor meja babak Anda dan warna bidak yang disepakati, lalu klik Masuk Meja.";
+          helperNote.textContent = T("t_ko_pick");
           card.appendChild(helperNote);
 
           const koWrap = document.createElement("div");
@@ -2656,15 +2756,15 @@
           for (let m = 1; m <= 8; m++) {
             const opt = document.createElement("option");
             opt.value = String(m);
-            opt.textContent = `Meja #${m}`;
+            opt.textContent = T("t_table_n", { n: m });
             if (m === defaultMatch) opt.selected = true;
             matchSel.appendChild(opt);
           }
           const sideSel = document.createElement("select");
           sideSel.className = "ko-select";
-          sideSel.innerHTML = `<option value="w" ${myIdx % 2 === 0 ? "selected" : ""}>Putih</option><option value="b" ${myIdx % 2 === 1 ? "selected" : ""}>Hitam</option>`;
+          sideSel.innerHTML = `<option value="w" ${myIdx % 2 === 0 ? "selected" : ""}>${escapeHtml(T("color_white"))}</option><option value="b" ${myIdx % 2 === 1 ? "selected" : ""}>${escapeHtml(T("color_black"))}</option>`;
 
-          const goBtn = makeActionBtn("Masuk Meja", "btn btn-gold btn-sm", () => {
+          const goBtn = makeActionBtn(T("lbl_enter_table"), "btn btn-gold btn-sm", () => {
             const matchId = Number(matchSel.value) || 1;
             const isWhite = sideSel.value === "w";
             state.activeTournament = t;
@@ -2674,12 +2774,12 @@
           koWrap.append(matchSel, sideSel, goBtn);
           card.appendChild(koWrap);
         } else {
-          const mySide = (t.players.length > 0 ? myIdx === 0 : isCreator) ? "Putih" : "Hitam";
-          helperNote.textContent = `Kuota penuh! Anda bermain sebagai Catur ${mySide}. Klik tombol di bawah untuk mulai.`;
+          const mySide = (t.players.length > 0 ? myIdx === 0 : isCreator) ? T("color_white") : T("color_black");
+          helperNote.textContent = T("t_duel_ready", { side: mySide });
           card.appendChild(helperNote);
 
           btnRow.appendChild(
-            makeActionBtn("Mulai Bertanding", "btn btn-gold btn-sm", () => {
+            makeActionBtn(T("lbl_start_match"), "btn btn-gold btn-sm", () => {
               state.activeTournament = t;
               state.activeMatchId = 1;
               const isWhite = t.players.length > 0 ? myIdx === 0 : isCreator;
@@ -2690,17 +2790,17 @@
       } else if (isArbiter) {
         helperNote.textContent =
           t.maxPlayers >= 4
-            ? `Anda adalah wasit turnamen · Meja selesai: ${t.settledMatchCount || 0}. Tetapkan juara setelah babak final.`
-            : "Pertandingan sedang berlangsung antara kedua peserta.";
+            ? T("t_arb_active_mp", { n: t.settledMatchCount || 0 })
+            : T("t_arb_active_2p");
         card.appendChild(helperNote);
       } else {
-        helperNote.textContent = "Pertandingan sedang berlangsung.";
+        helperNote.textContent = T("t_active_spectate");
         card.appendChild(helperNote);
       }
 
       if (isArbiter && t.maxPlayers >= 3 && (t.settledMatchCount || 0) > 0) {
         btnRow.appendChild(
-          makeActionBtn("Tetapkan Juara Final", "btn btn-primary btn-sm", () => {
+          makeActionBtn(T("lbl_settle_final"), "btn btn-primary btn-sm", () => {
             const first = prompt(
               `Masukkan wallet Juara 1 (70%):\nPeserta: ${(t.players || []).join(", ")}`
             );
@@ -2720,7 +2820,7 @@
 
       if (t.activatedAt && nowSec >= t.activatedAt + 7 * 86400) {
         btnRow.appendChild(
-          makeActionBtn("Batalkan Laga Menggantung", "btn btn-secondary btn-sm", () =>
+          makeActionBtn(T("lbl_cancel_stalled"), "btn btn-secondary btn-sm", () =>
             runTourneyTx(
               () => window.ShidoWeb3.expireStalledTournament(t.id),
               "Turnamen tidak aktif dibatalkan, tiket peserta dapat ditarik kembali!"
@@ -2731,33 +2831,39 @@
     } else if (t.status === 2) {
       const hasSecondWinner = t.isDraw || (t.winnerCount === 2 && Boolean(t.secondPlace));
       const winnerLabel = t.isDraw
-        ? `Seri 50/50 (${window.ShidoWeb3.shortAddress(t.firstPlace)} & ${window.ShidoWeb3.shortAddress(t.secondPlace)})`
+        ? T("t_win_draw", {
+            a: window.ShidoWeb3.shortAddress(t.firstPlace),
+            b: window.ShidoWeb3.shortAddress(t.secondPlace)
+          })
         : hasSecondWinner
-        ? `Juara 1: ${window.ShidoWeb3.shortAddress(t.firstPlace)} · Juara 2: ${window.ShidoWeb3.shortAddress(t.secondPlace)}`
-        : `Pemenang: ${window.ShidoWeb3.shortAddress(t.firstPlace)}`;
+        ? T("t_win_12", {
+            a: window.ShidoWeb3.shortAddress(t.firstPlace),
+            b: window.ShidoWeb3.shortAddress(t.secondPlace)
+          })
+        : T("t_win_1", { a: window.ShidoWeb3.shortAddress(t.firstPlace) });
       const bothClaimed = hasSecondWinner
         ? Boolean(t.firstClaimed && t.secondClaimed)
         : Boolean(t.firstClaimed);
 
       helperNote.textContent = t.disputed
-        ? "Komplain kecurangan sedang diperiksa Wasit · Pencairan hadiah ditahan sementara."
+        ? T("t_fin_disputed")
         : bothClaimed
-        ? `Selesai · Hadiah sudah dicairkan (${winnerLabel})`
+        ? T("t_fin_claimed", { winners: winnerLabel })
         : remainingAudit > 0
-        ? `${winnerLabel} · Masa periksa anti-cheat: ${formatDurationHuman(remainingAudit)} lagi`
-        : `${winnerLabel} · Masa periksa selesai, hadiah siap diambil!`;
+        ? T("t_fin_audit", { winners: winnerLabel, time: formatDurationHuman(remainingAudit) })
+        : T("t_fin_ready", { winners: winnerLabel });
       card.appendChild(helperNote);
       appendServerAuditBadge(card, srvState);
 
       if (!bothClaimed && !t.disputed) {
-        const claimBtn = makeActionBtn("Ambil Hadiah", "btn btn-gold btn-sm", () =>
+        const claimBtn = makeActionBtn(T("lbl_claim_prize"), "btn btn-gold btn-sm", () =>
           initiateClaimPrize(t)
         );
         if (!myId || remainingAudit > 0) {
           claimBtn.disabled = true;
           claimBtn.title = !myId
-            ? "Klik Connect di kanan atas untuk mengambil hadiah"
-            : `Menunggu masa periksa anti-cheat selesai (${formatDurationHuman(remainingAudit)} lagi)`;
+            ? T("connect_hdr_tooltip")
+            : T("t_fin_audit", { winners: winnerLabel, time: formatDurationHuman(remainingAudit) });
         }
         btnRow.appendChild(claimBtn);
 
@@ -2766,7 +2872,7 @@
             t.requiredDisputeBond || Math.max(1, parseFloat(t.entryFee || "0") / 2)
           );
           btnRow.appendChild(
-            makeActionBtn(`Ajukan Komplain (${bondLabel})`, "btn btn-danger btn-sm", () => {
+            makeActionBtn(T("lbl_dispute", { bond: bondLabel }), "btn btn-danger btn-sm", () => {
               const reason =
                 prompt(
                   `Tuliskan bukti/alasan kecurangan lawan (jaminan ${bondLabel} dikembalikan bila terbukti, atau masuk hadiah lawan bila laporan palsu):`
@@ -2783,7 +2889,7 @@
       } else if (t.disputed) {
         if (isArbiter) {
           btnRow.appendChild(
-            makeActionBtn("Putuskan Komplain", "btn btn-primary btn-sm", () => {
+            makeActionBtn(T("lbl_resolve_dispute"), "btn btn-primary btn-sm", () => {
               const upheld = confirm(
                 "Apakah laporan kecurangan TERBUKTI?\n\nOK = Terbukti Curang (koreksi pemenang & kembalikan jaminan pelapor)\nCancel = Tolak Komplain (hasil awal sah & jaminan masuk ke hadiah)"
               );
@@ -2820,7 +2926,7 @@
         }
         if (t.disputedAt && nowSec >= t.disputedAt + 3 * 86400) {
           btnRow.appendChild(
-            makeActionBtn("Buka Komplain Kedaluwarsa", "btn btn-secondary btn-sm", () =>
+            makeActionBtn(T("lbl_expire_dispute"), "btn btn-secondary btn-sm", () =>
               runTourneyTx(
                 () => window.ShidoWeb3.expireStalledTournament(t.id),
                 "Batas waktu wasit habis: klaim hadiah & pengembalian jaminan dibuka!"
@@ -2835,26 +2941,26 @@
       const sponsorRefundText = formatAmountShido(t.mySponsorContribution);
 
       if (canRefund && mySponsorRefundNum > 0) {
-        helperNote.textContent = `Turnamen dibatalkan · Tiket (${feeLabel}) & Donasi (${sponsorRefundText}) siap ditarik kembali.`;
+        helperNote.textContent = T("t_can_both", { fee: feeLabel, sponsor: sponsorRefundText });
       } else if (canRefund) {
-        helperNote.textContent = `Turnamen dibatalkan · Tiket Anda (${feeLabel}) siap ditarik kembali.`;
+        helperNote.textContent = T("t_can_fee", { fee: feeLabel });
       } else if (mySponsorRefundNum > 0) {
-        helperNote.textContent = `Turnamen dibatalkan · Donasi hadiah Anda (${sponsorRefundText}) siap ditarik kembali.`;
+        helperNote.textContent = T("t_can_sponsor", { sponsor: sponsorRefundText });
       } else {
-        helperNote.textContent = "Turnamen ini telah dibatalkan.";
+        helperNote.textContent = T("t_can_none");
       }
       card.appendChild(helperNote);
 
       if (canRefund) {
         btnRow.appendChild(
-          makeActionBtn(`Tarik Kembali Tiket (${feeLabel})`, "btn btn-primary btn-sm", () =>
+          makeActionBtn(T("lbl_claim_ticket", { fee: feeLabel }), "btn btn-primary btn-sm", () =>
             runTourneyTx(() => window.ShidoWeb3.claimRefund(t.id), "Tiket berhasil dikembalikan ke wallet Anda!")
           )
         );
       }
       if (mySponsorRefundNum > 0) {
         btnRow.appendChild(
-          makeActionBtn(`Tarik Donasi Sponsor (${sponsorRefundText})`, "btn btn-secondary btn-sm", () =>
+          makeActionBtn(T("lbl_claim_sponsor", { amt: sponsorRefundText }), "btn btn-secondary btn-sm", () =>
             runTourneyTx(() => window.ShidoWeb3.claimSponsorRefund(t.id), "Donasi sponsor berhasil ditarik kembali ke wallet Anda!")
           )
         );
@@ -2864,7 +2970,7 @@
     if (parseFloat(t.myPendingBondRefund || "0") > 0) {
       const bondRefundLbl = formatAmountShido(t.myPendingBondRefund);
       btnRow.appendChild(
-        makeActionBtn(`Tarik Jaminan Komplain (${bondRefundLbl})`, "btn btn-primary btn-sm", () =>
+        makeActionBtn(T("lbl_claim_bond", { amt: bondRefundLbl }), "btn btn-primary btn-sm", () =>
           runTourneyTx(
             () => window.ShidoWeb3.claimDisputeBondRefund(t.id),
             `Jaminan ${bondRefundLbl} berhasil dikembalikan!`
@@ -2878,25 +2984,25 @@
 
     if ((t.status === 0 || t.status === 1) && t.isV2) {
       btnRow.appendChild(
-        makeActionBtn("+ Tambah Hadiah", "btn btn-secondary btn-sm", () => openSponsorModal(t))
+        makeActionBtn(T("lbl_add_prize"), "btn btn-secondary btn-sm", () => openSponsorModal(t))
       );
     }
 
     if (t.isV2 && sponsorNum > 0) {
       btnRow.appendChild(
-        makeActionBtn("Papan Donatur", "btn btn-ghost btn-sm", async () => {
+        makeActionBtn(T("lbl_sponsor_board"), "btn btn-ghost btn-sm", async () => {
           if (!sponsorBoardBox.classList.contains("hidden")) {
             sponsorBoardBox.classList.add("hidden");
             return;
           }
-          sponsorBoardBox.innerHTML = `<div class="muted small-note">Memuat papan donatur dari Shido...</div>`;
+          sponsorBoardBox.innerHTML = `<div class="muted small-note">${escapeHtml(T("t_donor_loading"))}</div>`;
           sponsorBoardBox.classList.remove("hidden");
           const donors = await window.ShidoWeb3.getTournamentSponsors(t.id);
           if (!donors.length) {
-            sponsorBoardBox.innerHTML = `<div class="sponsor-board-title">Total Sponsor: ${formatAmountShido(t.sponsorPool)}</div><div class="muted small-note">Belum ada log donatur tambahan pada rentang blok terbaru.</div>`;
+            sponsorBoardBox.innerHTML = `<div class="sponsor-board-title">${escapeHtml(T("t_donor_empty_title", { amt: formatAmountShido(t.sponsorPool) }))}</div><div class="muted small-note">${escapeHtml(T("t_donor_empty_sub"))}</div>`;
             return;
           }
-          sponsorBoardBox.innerHTML = `<div class="sponsor-board-title">Papan Donatur (${donors.length})</div>`;
+          sponsorBoardBox.innerHTML = `<div class="sponsor-board-title">${escapeHtml(T("t_donor_count", { n: donors.length }))}</div>`;
           donors.slice(0, 10).forEach((d) => {
             const row = document.createElement("div");
             row.className = "sponsor-board-row";
@@ -2940,9 +3046,9 @@
     const activeItems = sorted.filter((t) => isTournamentActionableOrActive(t, myId));
     const historyItems = sorted.filter((t) => !isTournamentActionableOrActive(t, myId));
 
-    if ($("tFilterActive")) $("tFilterActive").textContent = `Aktif (${activeItems.length})`;
-    if ($("tFilterHistory")) $("tFilterHistory").textContent = `Riwayat (${historyItems.length})`;
-    if ($("tFilterAll")) $("tFilterAll").textContent = `Semua (${sorted.length})`;
+    if ($("tFilterActive")) $("tFilterActive").textContent = T("filter_active", { n: activeItems.length });
+    if ($("tFilterHistory")) $("tFilterHistory").textContent = T("filter_history", { n: historyItems.length });
+    if ($("tFilterAll")) $("tFilterAll").textContent = T("filter_all", { n: sorted.length });
 
     document.querySelectorAll(".tfilter-btn").forEach((btn) => {
       btn.classList.toggle("active", btn.dataset.tfilter === state.tourneyFilter);
@@ -2962,22 +3068,22 @@
       emptyBox.className = "tourney-empty-state";
       if (state.tourneyFilter === "active") {
         emptyBox.innerHTML = `
-          <div class="tourney-empty-title">Belum ada turnamen terbuka saat ini</div>
-          <div class="muted small-note">Buat turnamen baru untuk mulai bertanding, atau cek tab Riwayat.</div>
+          <div class="tourney-empty-title">${escapeHtml(T("tourney_empty_title"))}</div>
+          <div class="muted small-note">${escapeHtml(T("tourney_empty_sub"))}</div>
         `;
         const actions = document.createElement("div");
         actions.className = "btn-row";
         actions.style.justifyContent = "center";
         actions.style.marginTop = "8px";
         actions.appendChild(
-          makeActionBtn("+ Buat Turnamen", "btn btn-secondary btn-sm", () => {
+          makeActionBtn(T("btn_new_tourney"), "btn btn-secondary btn-sm", () => {
             if ($("createTourneyPanel")) $("createTourneyPanel").classList.remove("hidden");
             if ($("tourneyTitle")) $("tourneyTitle").focus();
           })
         );
         if (historyItems.length > 0) {
           actions.appendChild(
-            makeActionBtn(`Lihat Riwayat (${historyItems.length})`, "btn btn-ghost btn-sm", () => {
+            makeActionBtn(T("tourney_view_history", { n: historyItems.length }), "btn btn-ghost btn-sm", () => {
               state.tourneyFilter = "history";
               renderFilteredTournamentList();
             })
@@ -2985,7 +3091,7 @@
         }
         emptyBox.appendChild(actions);
       } else {
-        emptyBox.innerHTML = `<div class="muted">Belum ada riwayat turnamen.</div>`;
+        emptyBox.innerHTML = `<div class="muted">${escapeHtml(T("tourney_history_empty"))}</div>`;
       }
       container.appendChild(emptyBox);
       return;
@@ -2998,7 +3104,7 @@
     const container = $("tournamentList");
     if (!container) return;
     if (!state.cachedTournaments.length) {
-      container.innerHTML = `<div class="muted center-empty">Memuat lobi kejuaraan...</div>`;
+      container.innerHTML = `<div class="muted center-empty">${escapeHtml(T("tourney_loading"))}</div>`;
     }
     try {
       const list = await window.ShidoWeb3.listTournaments();
@@ -3052,9 +3158,9 @@
     );
     $("btnSubmitResult").disabled = !(hasBoth || (isArbiter && hasMine));
     if (hasBoth) {
-      $("settlementLog").textContent = "✅ Kedua tanda tangan EIP-712 terkumpul! Siap dikirim ke kontrak Shido.";
+      $("settlementLog").textContent = T("settlement_both_ready");
     } else if (hasMine && !isArbiter) {
-      $("settlementLog").textContent = "⏳ Menunggu tanda tangan EIP-712 dari lawan sebelum dikirim ke kontrak.";
+      $("settlementLog").textContent = T("settlement_wait_opp");
     }
   }
 
@@ -3077,16 +3183,16 @@
       const flagged = reports.filter((r) => r && r.flagged);
       pill.className = `auto-audit-card-pill ${flagged.length ? "flagged" : ""}`;
       pill.textContent = flagged.length
-        ? `⚠️ Audit Otomatis Server (Top ${reports.length} + Stockfish): ${flagged.length} kandidat ditandai Risiko Tinggi & disaring otomatis.`
-        : `🛡️ Audit Otomatis Server (Top ${reports.length} + Stockfish): Semua kandidat bersih (tidak perlu cek manual).`;
+        ? T("audit_card_top_flagged", { n: reports.length, flagged: flagged.length })
+        : T("audit_card_top_clean", { n: reports.length });
     } else {
       const flaggedMatches = matchAudits.filter(
         (m) => (m.white && m.white.score >= 60) || (m.black && m.black.score >= 60)
       );
       pill.className = `auto-audit-card-pill ${flaggedMatches.length ? "flagged" : ""}`;
       pill.textContent = flaggedMatches.length
-        ? `⚠️ Audit Otomatis Berjalan: ${flaggedMatches.length} dari ${matchAudits.length} meja ditandai Risiko Tinggi.`
-        : `🛡️ Audit Otomatis Berjalan: ${matchAudits.length} meja selesai diaudit bersih.`;
+        ? T("audit_card_match_flagged", { flagged: flaggedMatches.length, total: matchAudits.length })
+        : T("audit_card_match_clean", { total: matchAudits.length });
     }
     card.appendChild(pill);
   }
@@ -3115,8 +3221,8 @@
     if (srv) {
       const srvMax = Math.max(srv.white?.score || 0, srv.black?.score || 0);
       if (srvMax > displayScore) displayScore = srvMax;
-      (srv.white?.flags || []).forEach((f) => flags.push(`Putih: ${f}`));
-      (srv.black?.flags || []).forEach((f) => flags.push(`Hitam: ${f}`));
+      (srv.white?.flags || []).forEach((f) => flags.push(`${T("color_white")}: ${f}`));
+      (srv.black?.flags || []).forEach((f) => flags.push(`${T("color_black")}: ${f}`));
     }
     if (entry.peerNotice && entry.peerNotice.riskScore > displayScore) {
       displayScore = entry.peerNotice.riskScore;
@@ -3125,19 +3231,19 @@
     const sev = getAuditSeverityClass(displayScore);
     const statusText =
       sev === "danger"
-        ? "Risiko Tinggi (Ditandai Otomatis)"
+        ? T("audit_danger")
         : sev === "warn"
-        ? "Perlu Tinjauan"
-        : "Lolos Bersih";
+        ? T("audit_warn")
+        : T("audit_clean");
 
     const subNote = srv
-      ? "Telemetri & PGN sudah tersimpan + diaudit otomatis di Server Turnamen."
+      ? T("audit_note_srv_done")
       : entry.source === "server"
-      ? "Telemetri tersimpan otomatis di Server Turnamen (audit Top-3 + Stockfish aktif di akhir ronde)."
-      : "Audit perilaku perangkat berjalan otomatis di akhir laga (tidak perlu input manual).";
+      ? T("audit_note_srv_queue")
+      : T("audit_note_local");
 
     const peerLine = entry.peerNotice
-      ? `<div class="auto-audit-sub">Catatan Sisi Lawan (P2P): Skor ${entry.peerNotice.riskScore}/100 · Pindah tab ${entry.peerNotice.tabOwn}x</div>`
+      ? `<div class="auto-audit-sub">${escapeHtml(T("audit_peer_line", { score: entry.peerNotice.riskScore, tabs: entry.peerNotice.tabOwn }))}</div>`
       : "";
     const flagLines = flags.length
       ? `<div class="auto-audit-sub">⚠️ ${escapeHtml(flags.slice(0, 2).join(" • "))}</div>`
@@ -3147,8 +3253,8 @@
     box.classList.remove("hidden");
     box.innerHTML = `
       <div class="auto-audit-head">
-        <span>🛡️ Audit Otomatis: ${escapeHtml(statusText)}</span>
-        <span>Skor ${displayScore}/100</span>
+        <span>🛡️ ${escapeHtml(T("audit_auto_prefix"))}: ${escapeHtml(statusText)}</span>
+        <span>${escapeHtml(T("audit_score", { score: displayScore }))}</span>
       </div>
       <div class="auto-audit-sub">${escapeHtml(subNote)}</div>
       ${peerLine}
@@ -3175,14 +3281,14 @@
         const rowsHtml = reports
           .map((r) => {
             const sfPct = r.stockfishTop1Peak ? ` · Stockfish ${Math.round(r.stockfishTop1Peak * 100)}%` : "";
-            return `<div>• ${escapeHtml(window.ShidoWeb3.shortAddress(r.player))}: <strong>${r.riskScore}/100</strong>${sfPct}${r.flagged ? " (Disaring)" : " (Aman)"}</div>`;
+            return `<div>• ${escapeHtml(window.ShidoWeb3.shortAddress(r.player))}: <strong>${r.riskScore}/100</strong>${sfPct}${escapeHtml(r.flagged ? T("audit_srv_filtered") : T("audit_srv_safe"))}</div>`;
           })
           .join("");
         chunks.push(`
           <div class="auto-audit-item ${sev}">
             <div class="auto-audit-head">
-              <span>Turnamen #${escapeHtml(tid)} · Audit Server Top-${reports.length}</span>
-              <span>${flagged.length ? `${flagged.length} Risiko Tinggi` : "Semua Bersih"}</span>
+              <span>${escapeHtml(T("audit_srv_top", { id: tid, n: reports.length }))}</span>
+              <span>${escapeHtml(flagged.length ? T("audit_srv_high_count", { n: flagged.length }) : T("audit_srv_all_clean"))}</span>
             </div>
             ${rowsHtml}
           </div>
@@ -3195,14 +3301,14 @@
         chunks.push(`
           <div class="auto-audit-item ${sev}">
             <div class="auto-audit-head">
-              <span>Turnamen #${escapeHtml(tid)} · Audit Laga Server</span>
-              <span>${matchList.length} Meja Diaudit</span>
+              <span>${escapeHtml(T("audit_srv_match", { id: tid }))}</span>
+              <span>${escapeHtml(T("audit_srv_tables", { n: matchList.length }))}</span>
             </div>
-            <div class="auto-audit-sub">${
+            <div class="auto-audit-sub">${escapeHtml(
               flaggedMatches.length
-                ? `${flaggedMatches.length} meja ditandai Risiko Tinggi; audit Stockfish Top-3 berjalan otomatis saat semua ronde selesai.`
-                : "Seluruh meja bersih sejauh ini. Audit Stockfish Top-3 berjalan otomatis di akhir turnamen."
-            }</div>
+                ? T("audit_srv_tables_flagged", { flagged: flaggedMatches.length })
+                : T("audit_srv_tables_clean")
+            )}</div>
           </div>
         `);
       }
@@ -3220,16 +3326,16 @@
       chunks.push(`
         <div class="auto-audit-item ${sev}">
           <div class="auto-audit-head">
-            <span>${escapeHtml(item.tournamentTitle || "Kejuaraan")} · Meja #${item.matchId}</span>
-            <span>Skor ${score}/100</span>
+            <span>${escapeHtml(T("audit_local_item", { title: item.tournamentTitle || T("tourney_title"), matchId: item.matchId }))}</span>
+            <span>${escapeHtml(T("audit_score", { score }))}</span>
           </div>
-          <div class="auto-audit-sub">vs ${escapeHtml(item.opponent)} · ${escapeHtml(rep.verdict || "Selesai")}</div>
+          <div class="auto-audit-sub">vs ${escapeHtml(item.opponent)} · ${escapeHtml(rep.verdict || T("status_finished"))}</div>
         </div>
       `);
     });
 
     if (!chunks.length) {
-      listBox.innerHTML = `<div class="muted small-note">Audit berjalan otomatis di latar belakang setiap kali laga Kejuaraan selesai (waktu berpikir, pindah tab, kunci PGN, &amp; Stockfish Server).</div>`;
+      listBox.innerHTML = `<div class="muted small-note">${escapeHtml(T("audit_empty_note"))}</div>`;
     } else {
       listBox.innerHTML = chunks.join("");
     }
@@ -3240,14 +3346,14 @@
     box.classList.remove("hidden");
     const flagsHtml = report.flags.length
       ? report.flags.map((f) => `<li>⚠️ ${escapeHtml(f)}</li>`).join("")
-      : `<li>✅ Tidak ditemukan anomali waktu berpikir atau perpindahan tab mencurigakan.</li>`;
+      : `<li>✅ ${escapeHtml(T("audit_no_flags"))}</li>`;
 
     box.innerHTML = `
-      <div><strong>Status PGN:</strong> ${report.pgnValid ? `Valid (${report.totalPlies} ply)` : "Tidak ada / PGN belum valid"}</div>
-      <div><strong>Log Langkah Terekam:</strong> ${report.loggedMoves} langkah</div>
-      <div><strong>Pindah Tab Saat Giliran Sendiri:</strong> ${report.tabOwn}x (Tepat sebelum melangkah: ${report.blurBeforeMoves}x)</div>
-      <div><strong>Waktu Berpikir:</strong> Rata-rata ${report.avgMoveSec}s • StdDev ${report.stdDevSec}s</div>
-      <div><strong>Skor Kecurigaan:</strong> ${report.riskScore}/100 — <strong>${escapeHtml(report.verdict)}</strong></div>
+      <div><strong>${escapeHtml(T("audit_status_pgn"))}</strong> ${escapeHtml(report.pgnValid ? T("audit_pgn_valid", { n: report.totalPlies }) : T("audit_pgn_invalid"))}</div>
+      <div><strong>${escapeHtml(T("audit_logged_moves"))}</strong> ${escapeHtml(T("audit_moves_unit", { n: report.loggedMoves }))}</div>
+      <div><strong>${escapeHtml(T("audit_tab_switches"))}</strong> ${report.tabOwn}x ${escapeHtml(T("audit_before_move", { n: report.blurBeforeMoves }))}</div>
+      <div><strong>${escapeHtml(T("audit_think_time"))}</strong> ${escapeHtml(T("audit_think_vals", { avg: report.avgMoveSec, std: report.stdDevSec }))}</div>
+      <div><strong>${escapeHtml(T("audit_suspicion_score"))}</strong> ${report.riskScore}/100 — <strong>${escapeHtml(report.verdict)}</strong></div>
       <ul style="padding-left:18px; margin-top:4px;">${flagsHtml}</ul>
     `;
   }
@@ -3290,7 +3396,7 @@
 
     const switchPlayerSide = (chosenColor) => {
       if (chosenColor !== "w" && chosenColor !== "b") return;
-      const sideLabel = chosenColor === "w" ? "Putih" : "Hitam";
+      const sideText = sideLabel(chosenColor);
 
       if (state.mode === "ai") {
         $("aiPlayerColor").value = chosenColor;
@@ -3304,7 +3410,7 @@
             playerColor: chosenColor,
             timeControl: $("aiTimeControl").value
           });
-          showToast(`Posisi ditukar: Anda bermain sebagai Catur ${sideLabel}!`);
+          showToast(T("toast_swap_side", { side: sideText }));
           return;
         }
 
@@ -3316,7 +3422,7 @@
         applyCamera(false);
         renderAll();
         syncFullscreenSideUI();
-        showToast(`Posisi ditukar: Anda bermain sebagai Catur ${sideLabel}!`);
+        showToast(T("toast_swap_side", { side: sideText }));
 
         if (state.chess && !state.gameOver && state.chess.turn() === state.aiColor) {
           triggerAiMove(300);
@@ -3328,7 +3434,7 @@
         applyCamera(false);
         renderAll();
         syncFullscreenSideUI();
-        showToast(`Posisi ditukar ke sisi Catur ${sideLabel}.`);
+        showToast(T("toast_swap_local", { side: sideText }));
       } else if (
         state.mode === "casual-p2p" &&
         !state.p2pConnected &&
@@ -3339,9 +3445,9 @@
         applyCamera(false);
         renderAll();
         syncFullscreenSideUI();
-        showToast(`Posisi awal diatur ke Catur ${sideLabel}.`);
+        showToast(T("toast_swap_p2p", { side: sideText }));
       } else {
-        showToast("Warna bidak ditentukan oleh sesi P2P / Turnamen.", "warn");
+        showToast(T("toast_side_locked"), "warn");
       }
     };
 
@@ -3394,27 +3500,26 @@
       });
     });
 
-    // Piece theme selector (Fantasy, Art-Toys & Classic 3D / 2D)
-    const themeToast = {
-      fantasy: "Tema Bidak Fantasi 9-Sudut (3D) diaktifkan!",
-      gibran: "Tema Skin Gibran (9-Sudut 3D) diaktifkan!",
-      satpam: "Tema Satpam vs Maling (9-Sudut) diaktifkan!",
-      beladiri: "Tema Bela Diri MMA vs Silat diaktifkan!",
-      kerajaan: "Tema Kerajaan Eropa vs Arab diaktifkan!",
-      religisains: "Tema Religi vs Sains diaktifkan!",
-      elfdevil: "Tema Elf vs Devil diaktifkan!",
-      sculpted: "Tema Patung Poligonal 3D diaktifkan!",
-      classic: "Tema Bidak Klasik 3D Staunton diaktifkan!",
-      classic2d: "Tema Klasik 2D (Piece Set Klasik) diaktifkan!"
+    // Dual-language switcher (ID / EN)
+    const handleLangSwitch = (lang) => {
+      if (!window.ChessI18n) return;
+      window.ChessI18n.setLang(lang);
+      refreshLanguageUI();
+      showToast(T("toast_lang_changed"));
     };
+    if ($("btnLangId")) $("btnLangId").addEventListener("click", () => handleLangSwitch("id"));
+    if ($("btnLangEn")) $("btnLangEn").addEventListener("click", () => handleLangSwitch("en"));
+
+    // Piece theme selector (Fantasy, Art-Toys & Classic 3D / 2D)
     const themeSel = $("pieceThemeSelect");
     themeSel.value = window.ChessPiecesTheme.getTheme();
     themeSel.addEventListener("change", (e) => {
-      window.ChessPiecesTheme.setTheme(e.target.value);
+      const nextTheme = e.target.value;
+      window.ChessPiecesTheme.setTheme(nextTheme);
       applyCamera(false);
       renderBoard();
       renderCaptured();
-      showToast(themeToast[e.target.value] || themeToast.classic);
+      showToast(T(`toast_theme_${nextTheme}`) || T("toast_theme_classic"));
     });
 
     // Sound toggle
@@ -3449,9 +3554,7 @@
       syncRoleMarkerToggleUI();
       renderBoard();
       showToast(
-        state.showRoleMarkers
-          ? "Simbol & label peran bidak di papan diaktifkan!"
-          : "Simbol bidak di papan disembunyikan."
+        state.showRoleMarkers ? T("toast_symbols_on") : T("toast_symbols_off")
       );
     };
 
@@ -3516,28 +3619,28 @@
 
     $("btnResign").addEventListener("click", () => {
       if (state.gameOver || state.mode === "casual-local") return;
-      if (!confirm("Yakin ingin menyerah pada pertandingan ini?")) return;
+      if (!confirm(T("toast_confirm_resign"))) return;
       if (state.mode === "tournament" && state.serverMatchKey && state.tourneySocket?.connected) {
         state.tourneySocket.emit("match:resign", { matchKey: state.serverMatchKey });
       } else if (state.mode === "casual-p2p" || state.mode === "tournament") {
         window.ChessP2P.sendControl({ kind: "resign" });
       }
       const winner = state.playerColor === "w" ? "b" : "w";
-      finishGame(winner, "Anda memilih menyerah.");
+      finishGame(winner, { key: "res_resign" });
     });
 
     $("btnCopyPgn").addEventListener("click", async () => {
       if (!state.chess) return;
       if (window.AntiCheat.lockedPgn && !state.gameOver) {
         window.AntiCheat.recordBlockedCopy();
-        showToast("Salin PGN/FEN dikunci selama kejuaraan berlangsung!", "warn");
+        showToast(T("toast_pgn_locked"), "warn");
         return;
       }
       try {
         await navigator.clipboard.writeText(state.chess.pgn() || "*");
-        showToast("PGN disalin ke clipboard!");
+        showToast(T("toast_pgn_copied"));
       } catch (_) {
-        showToast("Gagal mengakses clipboard.", "err");
+        showToast("Clipboard error.", "err");
       }
     });
 
@@ -3545,7 +3648,7 @@
       if (window.AntiCheat.lockedPgn && !state.gameOver) {
         e.preventDefault();
         window.AntiCheat.recordBlockedCopy();
-        showToast("Salin notasi langkah dikunci selama kejuaraan berlangsung!", "warn");
+        showToast(T("toast_pgn_notation_locked"), "warn");
       }
     };
     $("moveList").addEventListener("copy", guardLockedNotationCopy);
@@ -3584,19 +3687,19 @@
       }
       if (state.mode === "ai") startAiFromForm();
       else startLocalFromForm();
-      showToast("Permainan dimulai ulang!");
+      showToast(T("toast_restart"));
     };
 
     // Tab 1: Start AI
     $("btnStartAi").addEventListener("click", () => {
       startAiFromForm();
-      showToast("Pertandingan vs Komputer dimulai!");
+      showToast(T("toast_ai_start"));
     });
 
     // Tab 2A: Start Local
     $("btnStartLocal").addEventListener("click", () => {
       startLocalFromForm();
-      showToast("Mode Pass & Play dimulai!");
+      showToast(T("toast_local_start"));
     });
 
     // Tab 2B: P2P
@@ -3632,13 +3735,16 @@
       const sender =
         (activeProf && activeProf.name) ||
         $("p2pDisplayName").value.trim() ||
-        "Anda";
+        T("you");
       appendChatLine(sender, text);
       window.ChessP2P.sendChat({ sender, text });
     };
 
     document.querySelectorAll(".emote-btn").forEach((btn) => {
-      btn.addEventListener("click", () => sendChatMessage(btn.dataset.emote));
+      btn.addEventListener("click", () => {
+        const key = btn.dataset.emoteKey;
+        sendChatMessage(key ? T(key) : btn.dataset.emote);
+      });
     });
 
     $("p2pChatForm").addEventListener("submit", (e) => {
@@ -3751,9 +3857,9 @@
         if (!acc) return;
         try {
           await navigator.clipboard.writeText(acc);
-          showToast("Alamat wallet disalin!");
+          showToast(T("toast_copy_wallet_ok"));
         } catch (_) {
-          showToast("Gagal menyalin alamat wallet.", "err");
+          showToast(T("toast_copy_err"), "err");
         }
       });
     }
@@ -3771,7 +3877,7 @@
         }
         $("profileModal").classList.add("hidden");
         refreshWalletHeader();
-        showToast("Profil pemain berhasil disimpan!");
+        showToast(T("toast_profile_saved"));
       });
     }
 
@@ -3786,14 +3892,11 @@
           refreshWalletHeader();
           renderTournaments();
           if (res && res.walletRevoked) {
-            showToast("Wallet terputus dari aplikasi & ekstensi wallet.");
+            showToast(T("toast_wallet_revoked"));
           } else if (res && res.hadExtension) {
-            showToast(
-              "Terputus di aplikasi. Bila ekstensi wallet Anda masih menandai situs ini terhubung, putuskan dari daftar situs terhubung di wallet.",
-              "warn"
-            );
+            showToast(T("toast_wallet_partial"), "warn");
           } else {
-            showToast("Wallet terputus (Disconnected).");
+            showToast(T("toast_wallet_disconnected"));
           }
         } finally {
           walletBtn.disabled = false;
@@ -3810,7 +3913,7 @@
       try {
         await window.ShidoWeb3.connectWallet();
         refreshWalletHeader();
-        showToast("Wallet terhubung! Profil pemain aktif.");
+        showToast(T("toast_wallet_connected"));
         renderTournaments();
       } catch (err) {
         showToast(err.message, "err");
@@ -3833,7 +3936,7 @@
           $("walletConnectModal").classList.add("hidden");
           refreshWalletHeader();
           renderTournaments();
-          showToast("Wallet terhubung! Profil pemain aktif.");
+          showToast(T("toast_wallet_connected"));
         } catch (err) {
           showToast(err.message, "err");
         }
@@ -3845,7 +3948,7 @@
         const title = $("tourneyTitle").value.trim() || "MySatpam Cup";
         const entryFee = $("tourneyFee").value || "0";
         const sponsorPrize = $("tourneySponsorFee")?.value || "0";
-        const ok = await ensureTourneyGasOrRedirect(sponsorPrize, "membuat turnamen");
+        const ok = await ensureTourneyGasOrRedirect(sponsorPrize, "create");
         if (!ok) return;
         const maxPlayers = Number($("tourneyPlayers").value);
         const format = Number($("tourneyFormat")?.value || 0);
@@ -3865,7 +3968,7 @@
         });
         if ($("createTourneyPanel")) $("createTourneyPanel").classList.add("hidden");
         state.tourneyFilter = "active";
-        showToast("Turnamen berhasil dibuat!");
+        showToast(T("toast_tourney_created"));
         renderTournaments();
       } catch (err) {
         showToast(err.message, "err");
@@ -4035,9 +4138,9 @@
           signature: sig,
           deadline
         });
-        $("settlementLog").textContent = "✍️ Tanda tangan berhasil! Menunggu/siap kirim ke Shido.";
+        $("settlementLog").textContent = T("settlement_signed_mine");
         updateSettlementButtons();
-        showToast("Hasil ditandatangani!");
+        showToast("OK");
       } catch (err) {
         showToast(err.message, "err");
       }
@@ -4071,7 +4174,7 @@
     window.AntiCheat.onUpdate = (m) => {
       $("acTabCount").textContent = String(m.tabSwitches);
       $("acAvgTime").textContent = `${m.avgMoveSec}s`;
-      $("acLockState").textContent = m.lockedPgn ? "Ya" : "Tidak";
+      $("acLockState").textContent = m.lockedPgn ? T("ac_yes") : T("ac_no");
       const badge = $("acRiskBadge");
       badge.textContent = m.riskLabel;
       badge.className = `ac-badge ${m.riskLevel === "warn" ? "warn" : m.riskLevel === "high" ? "high" : ""}`;
@@ -4109,9 +4212,17 @@
     bindCameraControls();
     applyCamera(false);
     bindUIEvents();
+    if (window.ChessI18n) {
+      window.ChessI18n.applyDom();
+      syncLangSwitchUI();
+      if ($("p2pDisplayName") && $("p2pDisplayName").value.trim() === "Pemain") {
+        $("p2pDisplayName").value = T("player_default");
+      }
+    }
     setupP2PHandlers();
     refreshWalletHeader();
     renderAutoAuditPanel();
+    updateTourneyPrizePreview();
     window.ShidoWeb3.syncServerConfig().then((cfg) => {
       if (cfg && cfg.contractV2Address && $("contractV2Input")) {
         $("contractV2Input").value = cfg.contractV2Address;

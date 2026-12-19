@@ -2021,19 +2021,24 @@
     ctx.closePath();
   }
 
-  function getRoleMarkerMaterial(pieceKey) {
-    if (roleMarkerMatCache.has(pieceKey)) return roleMarkerMatCache.get(pieceKey);
+  function getRoleMarkerMaterial(pieceKey, lang = "id") {
+    const cacheKey = `${lang}:${pieceKey}`;
+    if (roleMarkerMatCache.has(cacheKey)) return roleMarkerMatCache.get(cacheKey);
 
     const isWhite = pieceKey[0] === "w";
     const type = pieceKey[1].toLowerCase();
-    const labelMap = (window.ChessPiecesTheme && window.ChessPiecesTheme.ROLE_LABELS) || {
-      k: "RAJA",
-      q: "RATU",
-      r: "BENTENG",
-      b: "GAJAH",
-      n: "KUDA",
-      p: "PION"
-    };
+    const labelMap =
+      (window.ChessI18n && typeof window.ChessI18n.getRoleLabels === "function"
+        ? window.ChessI18n.getRoleLabels()
+        : null) ||
+      (window.ChessPiecesTheme && window.ChessPiecesTheme.ROLE_LABELS) || {
+        k: "RAJA",
+        q: "RATU",
+        r: "BENTENG",
+        b: "GAJAH",
+        n: "KUDA",
+        p: "PION"
+      };
     const roleLabel = labelMap[type] || type.toUpperCase();
 
     const canvas = document.createElement("canvas");
@@ -2089,7 +2094,7 @@
       polygonOffset: true,
       polygonOffsetFactor: -2
     });
-    roleMarkerMatCache.set(pieceKey, mat);
+    roleMarkerMatCache.set(cacheKey, mat);
     return mat;
   }
 
@@ -2101,7 +2106,8 @@
       return;
     }
 
-    const markerKey = `${chess.fen()}|on`;
+    const lang = window.ChessI18n && window.ChessI18n.getLang ? window.ChessI18n.getLang() : "id";
+    const markerKey = `${chess.fen()}|${lang}|on`;
     if (markerKey === lastRoleMarkerKey && roleMarkerEntries.length > 0) {
       updateRoleMarkerOrientations();
       return;
@@ -2122,7 +2128,7 @@
         if (!piece) continue;
         const pieceKey = `${piece.color}${piece.type.toUpperCase()}`;
         const worldPos = squareToWorld(sq);
-        const mesh = new THREE.Mesh(geo, getRoleMarkerMaterial(pieceKey));
+        const mesh = new THREE.Mesh(geo, getRoleMarkerMaterial(pieceKey, lang));
         mesh.userData.ignoreRaycast = true;
         mesh.renderOrder = 2;
         roleMarkersGroup.add(mesh);
