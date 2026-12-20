@@ -8,7 +8,7 @@
   <title>MySatpam Chess — 3D Chess Arena &amp; Shido Network</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2311141c'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-size='38' fill='%23f8fafc'%3E%E2%99%9E%3C/text%3E%3C/svg%3E" />
   <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
-  <link rel="stylesheet" href="styles.css?v=3d56" />
+  <link rel="stylesheet" href="styles.css?v=3d57" />
 </head>
 <body>
   <!-- Top Header -->
@@ -359,6 +359,14 @@
                   <span id="p2pLobbyCount" class="lobby-count-pill">0</span>
                 </span>
                 <button id="btnRefreshLobby" class="lobby-refresh-btn" type="button" data-i18n="btn_reload">Muat Ulang</button>
+              </div>
+              <div class="lobby-channel-bar" id="p2pLobbyChannelBar" role="group" aria-label="Pilih Kanal Lobi P2P">
+                <span class="lobby-ch-label" data-i18n="lobby_channel_lbl">Lobi:</span>
+                <button class="lobby-ch-btn active" data-ch="1" type="button">#1</button>
+                <button class="lobby-ch-btn" data-ch="2" type="button">#2</button>
+                <button class="lobby-ch-btn" data-ch="3" type="button">#3</button>
+                <button class="lobby-ch-btn" data-ch="4" type="button">#4</button>
+                <button class="lobby-ch-btn" data-ch="5" type="button">#5</button>
               </div>
               <div id="p2pLobbyList" class="p2p-lobby-list">
                 <div class="lobby-empty" data-i18n="lobby_empty">Belum ada grup aktif. Klik &quot;Masuk Room&quot; atau &quot;Cari Lawan&quot;!</div>
@@ -767,7 +775,7 @@
   <script type="module" src="js/libs-loader.js?v=3d52"></script>
 
   <!-- Local Classic Scripts (compatible with both HTTP & file://) -->
-  <script defer src="js/i18n.js?v=3d56"></script>
+  <script defer src="js/i18n.js?v=3d57"></script>
   <script defer src="js/pw-emotes.js?v=3d53"></script>
   <script defer src="js/pieces.js?v=3d50"></script>
   <script defer src="js/pieces-3d.js?v=3d16"></script>
@@ -775,9 +783,9 @@
   <script defer src="js/animations.js?v=3d36"></script>
   <script defer src="js/ai-engine.js?v=3d54"></script>
   <script defer src="js/anticheat.js?v=3d52"></script>
-  <script defer src="js/p2p.js?v=3d56"></script>
-  <script defer src="js/shido-web3.js?v=3d52"></script>
-  <script defer src="js/board-3d.js?v=3d52"></script>
-  <script defer src="js/app.js?v=3d56"></script>
+  <script defer src="js/p2p.js?v=3d57"></script>
+  <script defer src="js/shido-web3.js?v=3d57"></script>
+  <script defer src="js/board-3d.js?v=3d57"></script>
+  <script defer src="js/app.js?v=3d57"></script>
 </body>
 </html>
