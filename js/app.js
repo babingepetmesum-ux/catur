@@ -30,6 +30,7 @@
     clockTimerId: null,
     lastTopClockStr: "",
     lastBottomClockStr: "",
+    oppZeroSince: 0,
 
     // Casual & Tournament P2P
     p2pOpponentName: "Menunggu Lawan...",
@@ -38,7 +39,7 @@
     remoteSeq: 0,
     lockedPeerId: null,
     drawOfferPending: false,
-    undoRequestPending: false,
+    rematchRequestPending: false,
     lastIncomingPromptAt: 0,
 
     // Tournament
@@ -370,9 +371,10 @@
     state.p2pSeq = 0;
     state.remoteSeq = 0;
     state.drawOfferPending = false;
-    state.undoRequestPending = false;
+    state.rematchRequestPending = false;
     state.lastTopClockStr = "";
     state.lastBottomClockStr = "";
+    state.oppZeroSince = 0;
     state.serverMatchKey = config.serverMatchKey || null;
     state.lastServerMatchAudit = null;
     state.peerAuditNotice = null;
@@ -469,20 +471,20 @@
       state.mode === "casual-p2p" || state.mode === "tournament";
     const sideLocked =
       state.mode === "tournament" || (state.mode === "casual-p2p" && state.p2pConnected);
-    const undoDisabled =
-      state.mode === "tournament" || (isOnlineOrTourney && !state.p2pConnected);
-    const undoHidden = state.mode === "tournament";
+    const undoBlocked = isOnlineOrTourney;
+    const restartBlocked = state.mode === "tournament" || (state.mode === "casual-p2p" && !state.p2pConnected);
+    const restartHidden = state.mode === "tournament";
     $("btnFlipBoard").disabled = sideLocked;
     $("btnFlipBoard").title = sideLocked ? T("tb_flip_locked") : T("tb_flip_title");
-    $("btnUndo").disabled = undoDisabled;
-    $("btnUndo").classList.toggle("hidden", undoHidden);
+    $("btnUndo").disabled = undoBlocked;
+    $("btnUndo").classList.toggle("hidden", undoBlocked);
     if ($("btnFsUndo")) {
-      $("btnFsUndo").disabled = undoDisabled;
-      $("btnFsUndo").classList.toggle("hidden", undoHidden);
+      $("btnFsUndo").disabled = undoBlocked;
+      $("btnFsUndo").classList.toggle("hidden", undoBlocked);
     }
     if ($("btnFsRestart")) {
-      $("btnFsRestart").disabled = undoDisabled;
-      $("btnFsRestart").classList.toggle("hidden", undoHidden);
+      $("btnFsRestart").disabled = restartBlocked;
+      $("btnFsRestart").classList.toggle("hidden", restartHidden);
     }
     $("btnOfferDraw").classList.toggle("hidden", !isOnlineOrTourney || Boolean(state.serverMatchKey));
     $("btnResign").classList.toggle("hidden", state.mode === "casual-local");
@@ -495,6 +497,7 @@
     if (state.baseMs === 0 || state.clockStarted || state.gameOver) return;
     state.clockStarted = true;
     state.lastTickAt = Date.now();
+    state.oppZeroSince = 0;
     state.clockTimerId = setInterval(tickClock, 200);
   }
 
@@ -504,6 +507,7 @@
       state.clockTimerId = null;
     }
     state.clockStarted = false;
+    state.oppZeroSince = 0;
   }
 
   function tickClock() {
@@ -514,12 +518,23 @@
 
     const isServerClock = Boolean(state.mode === "tournament" && state.serverMatchKey && state.tourneySocket?.connected);
     const turn = state.chess.turn();
+    const isOppTurn = (state.mode === "casual-p2p" || state.mode === "tournament") && turn !== state.playerColor;
+
     if (turn === "w") {
       state.whiteTimeMs = Math.max(0, state.whiteTimeMs - dt);
       if (state.whiteTimeMs <= 0) {
         state.whiteTimeMs = 0;
         renderClocks();
-        if (!isServerClock) finishGame("b", { key: "res_timeout_flag", vars: { sideColor: "w" } });
+        if (!isServerClock) {
+          if (!isOppTurn) {
+            finishGame("b", { key: "res_timeout_flag", vars: { sideColor: "w" } });
+          } else {
+            if (!state.oppZeroSince) state.oppZeroSince = now;
+            if (now - state.oppZeroSince >= 600) {
+              finishGame("b", { key: "res_timeout_flag", vars: { sideColor: "w" } });
+            }
+          }
+        }
         return;
       }
     } else {
@@ -527,10 +542,20 @@
       if (state.blackTimeMs <= 0) {
         state.blackTimeMs = 0;
         renderClocks();
-        if (!isServerClock) finishGame("w", { key: "res_timeout_flag", vars: { sideColor: "b" } });
+        if (!isServerClock) {
+          if (!isOppTurn) {
+            finishGame("w", { key: "res_timeout_flag", vars: { sideColor: "b" } });
+          } else {
+            if (!state.oppZeroSince) state.oppZeroSince = now;
+            if (now - state.oppZeroSince >= 600) {
+              finishGame("w", { key: "res_timeout_flag", vars: { sideColor: "b" } });
+            }
+          }
+        }
         return;
       }
     }
+    state.oppZeroSince = 0;
     renderClocks();
   }
 
@@ -622,7 +647,8 @@
 
     startClockIfNeeded();
     state.drawOfferPending = false;
-    state.undoRequestPending = false;
+    state.rematchRequestPending = false;
+    state.oppZeroSince = 0;
 
     // Apply time increment on move completion
     if (state.baseMs > 0 && state.chess.history().length > 1) {
@@ -631,12 +657,11 @@
     }
 
     if (isRemote && remoteMeta && state.baseMs > 0) {
-      // Only sync opponent's own clock within bounded range; never allow peer to overwrite local player's clock
+      // Only permit opponent clock updates equal to or below local expected time (never inflate)
       const oppClockKey = turnBefore === "w" ? "whiteTimeMs" : "blackTimeMs";
       const reportedMs = Number(remoteMeta[oppClockKey]);
       if (Number.isFinite(reportedMs)) {
-        const maxAllowedMs = state[oppClockKey] + 1500;
-        state[oppClockKey] = Math.max(0, Math.min(maxAllowedMs, reportedMs));
+        state[oppClockKey] = Math.max(0, Math.min(state[oppClockKey], reportedMs));
       }
     }
     state.lastTickAt = Date.now();
@@ -652,8 +677,8 @@
       rookMove: window.ChessAnimations ? window.ChessAnimations.getCastledRookMove(moveObj) : null
     };
 
-    // Record telemetry
-    const rawRemoteMoveMs = remoteMeta ? Number(remoteMeta.moveTimeMs) : NaN;
+    // Use authoritative server timing when present; otherwise rely strictly on local wall-clock measurement
+    const rawRemoteMoveMs = state.serverMatchKey && remoteMeta ? Number(remoteMeta.moveTimeMs) : NaN;
     const moveTimeMs =
       isRemote && Number.isFinite(rawRemoteMoveMs)
         ? Math.max(0, Math.min(3600000, rawRemoteMoveMs))
@@ -727,14 +752,30 @@
         if (token === state.aiMoveToken) state.aiThinking = false;
         return;
       }
-      const best = window.ChessAI.chooseBestMove(fenSnapshot, diff);
-      state.aiThinking = false;
-      if (best) {
-        executeLocalMove(
-          { from: best.from, to: best.to, promotion: best.promotion || undefined },
-          true
-        );
-      }
+      const searchPromise =
+        window.ChessAI && typeof window.ChessAI.chooseBestMoveAsync === "function"
+          ? window.ChessAI.chooseBestMoveAsync(fenSnapshot, diff)
+          : Promise.resolve(window.ChessAI ? window.ChessAI.chooseBestMove(fenSnapshot, diff) : null);
+
+      searchPromise.then((best) => {
+        if (
+          token !== state.aiMoveToken ||
+          state.gameOver ||
+          !state.chess ||
+          state.chess.fen() !== fenSnapshot ||
+          state.chess.turn() !== state.aiColor
+        ) {
+          if (token === state.aiMoveToken) state.aiThinking = false;
+          return;
+        }
+        state.aiThinking = false;
+        if (best) {
+          executeLocalMove(
+            { from: best.from, to: best.to, promotion: best.promotion || undefined },
+            true
+          );
+        }
+      });
     }, delayMs);
   }
 
@@ -1641,7 +1682,7 @@
     window.ChessP2P.setHandlers({
       onJoin: () => {
         if (!state.p2pConnected) {
-          showToast("Peserta masuk ke room P2P...");
+          showToast(T("p2p_join_notice"));
         }
       },
       onLeave: (peerId) => {
@@ -1650,7 +1691,7 @@
         if (state.mode === "casual-p2p" && (!state.chess || state.chess.history().length === 0)) {
           state.lockedPeerId = null;
         }
-        $("p2pStatusBox").textContent = "Status: Lawan terputus / keluar dari room.";
+        $("p2pStatusBox").textContent = T("p2p_peer_left");
         renderBoard();
       },
       onPeerHello: (data, peerId) => {
@@ -1659,9 +1700,30 @@
         if (state.mode === "tournament") {
           const t = state.activeTournament;
           const myAddr = window.ShidoWeb3.account;
-          if (!t || !myAddr || !isRegisteredPlayer(t, myAddr)) return;
+          const ethers = window.ShidoLibs && window.ShidoLibs.ethers;
+          if (!t || !myAddr || !ethers || !isRegisteredPlayer(t, myAddr)) return;
           if (!isRegisteredPlayer(t, data.walletAddress) || sameAddr(data.walletAddress, myAddr)) {
-            // Reject unregistered spectators / spoofed wallets trying to join predictable tournament room
+            return;
+          }
+          // Verify cryptographic wallet signature binding walletAddress + roomCode + peer clientId
+          const authTs = Number(data.authTs);
+          const roomCode = window.ChessP2P.roomCode;
+          let sigOk = false;
+          if (
+            typeof data.walletSig === "string" &&
+            typeof data.clientId === "string" &&
+            data.authRoom === roomCode &&
+            Number.isFinite(authTs) &&
+            Math.abs(Date.now() - authTs) <= 300000
+          ) {
+            try {
+              const authMsg = window.ChessP2P.buildRoomAuthMessage(roomCode, data.clientId, data.walletAddress, authTs);
+              const recovered = ethers.verifyMessage(authMsg, data.walletSig);
+              sigOk = sameAddr(recovered, data.walletAddress);
+            } catch (_) {}
+          }
+          if (!sigOk) {
+            showToast(T("p2p_auth_rejected"), "warn");
             return;
           }
           if (state.opponentWallet && !sameAddr(state.opponentWallet, data.walletAddress)) {
@@ -1731,9 +1793,7 @@
                 localHist.length === 0 &&
                 remoteHist.length > 1
               ) {
-                allowSync = confirm(
-                  `Lawan mengirimkan posisi lanjutan (${remoteHist.length} ply). Muat posisi tersebut?\n\nKlik OK hanya jika Anda baru saja refresh di tengah laga. Klik Cancel jika ini laga baru.`
-                );
+                allowSync = confirm(T("p2p_reconnect_confirm", { ply: remoteHist.length }));
               }
 
               if (allowSync) {
@@ -1746,7 +1806,7 @@
                   }
                 }
                 if (state.baseMs > 0) {
-                  const maxPossibleClock = state.baseMs + remoteHist.length * state.incMs + 1500;
+                  const maxPossibleClock = state.baseMs + remoteHist.length * state.incMs;
                   const wMs = Number(data.whiteTimeMs);
                   const bMs = Number(data.blackTimeMs);
                   if (Number.isFinite(wMs)) {
@@ -1821,56 +1881,50 @@
           case "decline_draw":
             if (!state.drawOfferPending) break;
             state.drawOfferPending = false;
-            showToast("Lawan menolak tawaran remis.", "warn");
+            showToast(T("toast_draw_declined"), "warn");
             break;
-          case "request_undo":
-            if (
-              state.mode !== "casual-p2p" ||
-              state.gameOver ||
-              !state.chess ||
-              state.chess.history().length === 0 ||
-              !canShowPeerPrompt()
-            ) {
-              break;
-            }
-            if (confirm(T("p2p_undo_req_confirm", { opp: state.p2pOpponentName }))) {
-              state.chess.undo();
-              syncLastMoveFromHistory();
-              renderAll();
-              window.ChessP2P.sendControl({ kind: "accept_undo" });
+          case "request_rematch": {
+            if (state.mode !== "casual-p2p" || !canShowPeerPrompt()) break;
+            if (confirm(T("p2p_rematch_confirm", { opp: state.p2pOpponentName }))) {
+              window.ChessP2P.sendControl({ kind: "accept_rematch" });
+              const nextColor = state.playerColor === "w" ? "b" : "w";
+              startNewGame({
+                mode: "casual-p2p",
+                playerColor: nextColor,
+                timeControl: state.timeControlStr
+              });
+              showToast(T("toast_rematch_started"));
             } else {
-              window.ChessP2P.sendControl({ kind: "decline_undo" });
+              window.ChessP2P.sendControl({ kind: "decline_rematch" });
             }
             break;
-          case "accept_undo":
-            if (state.mode !== "casual-p2p" || state.gameOver || !state.undoRequestPending) break;
-            state.undoRequestPending = false;
-            state.chess.undo();
-            syncLastMoveFromHistory();
-            renderAll();
-            showToast("Permintaan Undo disetujui lawan.");
-            break;
-          case "decline_undo":
-            if (state.mode !== "casual-p2p" || !state.undoRequestPending) break;
-            state.undoRequestPending = false;
-            showToast("Lawan menolak permintaan Undo.", "warn");
-            break;
-          case "rematch": {
-            // Never allow P2P rematch reset during Shido on-chain tournaments
-            if (state.mode !== "casual-p2p") break;
-            if (!state.gameOver) {
-              if (!canShowPeerPrompt()) break;
-              if (!confirm(T("p2p_rematch_confirm", { opp: state.p2pOpponentName }))) {
-                break;
-              }
-            }
+          }
+          case "accept_rematch": {
+            if (state.mode !== "casual-p2p" || !state.rematchRequestPending) break;
+            state.rematchRequestPending = false;
             const nextColor = state.playerColor === "w" ? "b" : "w";
             startNewGame({
               mode: "casual-p2p",
               playerColor: nextColor,
               timeControl: state.timeControlStr
             });
-            showToast("Rematch dimulai! Warna bidak ditukar.");
+            showToast(T("toast_rematch_started"));
+            break;
+          }
+          case "decline_rematch":
+            if (state.mode !== "casual-p2p" || !state.rematchRequestPending) break;
+            state.rematchRequestPending = false;
+            showToast(T("p2p_rematch_declined"), "warn");
+            break;
+          case "rematch": {
+            if (state.mode !== "casual-p2p" || !state.gameOver) break;
+            const nextColor = state.playerColor === "w" ? "b" : "w";
+            startNewGame({
+              mode: "casual-p2p",
+              playerColor: nextColor,
+              timeControl: state.timeControlStr
+            });
+            showToast(T("toast_rematch_started"));
             break;
           }
           case "peer_audit_notice": {
@@ -1993,6 +2047,10 @@
         isHost,
         walletAddress: window.ShidoWeb3.account,
         getWalletAddress: () => window.ShidoWeb3.account,
+        signAuth:
+          modeName === "tournament" && window.ShidoWeb3.signer
+            ? (msg) => window.ShidoWeb3.signer.signMessage(msg)
+            : null,
         getProfile: () => {
           const p = getActiveWalletProfile();
           return p ? { name: p.name } : null;
@@ -3579,7 +3637,9 @@
     });
 
     const performUndo = () => {
-      if (!state.chess || state.gameOver || state.mode === "tournament") return;
+      if (!state.chess || state.gameOver || state.mode === "tournament" || state.mode === "casual-p2p") {
+        return;
+      }
       if (state.mode === "ai") {
         const minMoves = state.playerColor === "b" ? 2 : 1;
         if (state.chess.history().length < minMoves) return;
@@ -3588,16 +3648,6 @@
         if (state.chess.turn() === state.aiColor) state.chess.undo();
       } else if (state.mode === "casual-local") {
         state.chess.undo();
-      } else if (state.mode === "casual-p2p") {
-        if (!state.p2pConnected || state.chess.history().length === 0) return;
-        if (state.undoRequestPending) {
-          showToast("Menunggu jawaban permintaan Undo sebelumnya.", "warn");
-          return;
-        }
-        state.undoRequestPending = true;
-        window.ChessP2P.sendControl({ kind: "request_undo" });
-        showToast("Permintaan Undo dikirim ke lawan.");
-        return;
       }
       syncLastMoveFromHistory();
       renderAll();
@@ -3675,6 +3725,16 @@
       $("gameOverModal").classList.add("hidden");
       if (state.mode === "casual-p2p") {
         if (!state.p2pConnected) return;
+        if (!state.gameOver && state.chess && state.chess.history().length > 0) {
+          if (state.rematchRequestPending) {
+            showToast(T("p2p_rematch_wait"), "warn");
+            return;
+          }
+          state.rematchRequestPending = true;
+          window.ChessP2P.sendControl({ kind: "request_rematch" });
+          showToast(T("p2p_rematch_wait"));
+          return;
+        }
         window.ChessP2P.sendControl({ kind: "rematch" });
         const nextColor = state.playerColor === "w" ? "b" : "w";
         startNewGame({
@@ -3682,7 +3742,7 @@
           playerColor: nextColor,
           timeControl: state.timeControlStr
         });
-        showToast("Permainan dimulai ulang! Warna bidak ditukar.");
+        showToast(T("toast_rematch_started"));
         return;
       }
       if (state.mode === "ai") startAiFromForm();
@@ -3724,7 +3784,7 @@
       url.searchParams.set("room", code);
       try {
         await navigator.clipboard.writeText(url.toString());
-        showToast("Link undangan disalin! Kirim ke teman Anda.");
+        showToast(T("toast_invite_copied"));
       } catch (_) {
         prompt("Salin link undangan berikut:", url.toString());
       }

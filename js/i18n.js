@@ -457,7 +457,16 @@
       p2p_undo_req_confirm: "{opp} meminta Undo 1 langkah terakhir. Izinkan?",
       p2p_rematch_confirm: "{opp} meminta mulai ulang permainan. Setuju?",
       toast_watch_blocked: "Turnamen membutuhkan tanda tangan wallet Web3 & saldo SHIDO. Tanpa saldo, silakan main vs Komputer atau 1 vs 1 Manusia.",
-      toast_low_shido: "Saldo Anda {bal} SHIDO (perlu min ~{needed} SHIDO untuk biaya gas/aksi ini). Tanpa saldo SHIDO, gunakan mode Komputer atau 1 vs 1 Manusia."
+      toast_low_shido: "Saldo Anda {bal} SHIDO (perlu min ~{needed} SHIDO untuk biaya gas/aksi ini). Tanpa saldo SHIDO, gunakan mode Komputer atau 1 vs 1 Manusia.",
+      p2p_peer_left: "Status: Lawan terputus / keluar dari room.",
+      p2p_join_notice: "Peserta masuk ke room P2P...",
+      p2p_reconnect_confirm: "Lawan mengirimkan posisi lanjutan ({ply} ply). Muat posisi tersebut?\n\nKlik OK hanya jika Anda baru saja refresh di tengah laga. Klik Cancel jika ini laga baru.",
+      p2p_rematch_wait: "Permintaan mulai ulang dikirim ke lawan...",
+      p2p_rematch_declined: "Lawan menolak permintaan mulai ulang.",
+      p2p_auth_rejected: "Koneksi P2P ditolak: tanda tangan wallet lawan tidak valid.",
+      toast_draw_declined: "Lawan menolak tawaran remis.",
+      toast_rematch_started: "Rematch dimulai! Warna bidak ditukar.",
+      toast_invite_copied: "Link undangan disalin! Kirim ke teman Anda."
     },
 
     en: {
@@ -910,7 +919,16 @@
       p2p_undo_req_confirm: "{opp} requests to Undo last move. Allow?",
       p2p_rematch_confirm: "{opp} requests a game restart. Accept?",
       toast_watch_blocked: "Tournaments require Web3 wallet signatures & SHIDO balance. Without balance, play Computer or Human (1 vs 1) instead.",
-      toast_low_shido: "Your balance is {bal} SHIDO (need at least ~{needed} SHIDO for gas/entry). Without balance, use Computer or Human (1 vs 1) mode."
+      toast_low_shido: "Your balance is {bal} SHIDO (need at least ~{needed} SHIDO for gas/entry). Without balance, use Computer or Human (1 vs 1) mode.",
+      p2p_peer_left: "Status: Opponent disconnected / left the room.",
+      p2p_join_notice: "A participant entered the P2P room...",
+      p2p_reconnect_confirm: "Opponent sent an ongoing position ({ply} ply). Load that state?\n\nClick OK only if you just refreshed mid-game. Click Cancel if starting fresh.",
+      p2p_rematch_wait: "Restart request sent to opponent...",
+      p2p_rematch_declined: "Opponent declined the restart request.",
+      p2p_auth_rejected: "P2P connection rejected: invalid opponent wallet signature.",
+      toast_draw_declined: "Opponent declined the draw offer.",
+      toast_rematch_started: "Rematch started! Piece colors swapped.",
+      toast_invite_copied: "Invite link copied! Share it with your friend."
     }
   };
 

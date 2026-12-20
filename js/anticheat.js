@@ -1,67 +1,103 @@
 (function () {
+  const _priv = new WeakMap();
+
+  function createEmptyState() {
+    return {
+      active: false,
+      lockedPgn: false,
+      localColor: "w",
+      currentTurn: "w",
+      turnStartedAt: Date.now(),
+      tabBlurInCurrentTurn: false,
+      lastBlurTimestamp: 0,
+      sessionMeta: null,
+      moves: [],
+      tabSwitches: 0,
+      tabSwitchesOwnTurn: 0,
+      copyAttempts: 0,
+      events: [],
+      onUpdate: null,
+      onTelemetryEvent: null
+    };
+  }
+
   class AntiCheatMonitor {
     constructor() {
-      this.active = false;
-      this.lockedPgn = false;
-      this.localColor = "w";
-      this.currentTurn = "w";
-      this.turnStartedAt = Date.now();
-      this.tabBlurInCurrentTurn = false;
-      this.lastBlurTimestamp = 0;
+      const st = createEmptyState();
+      _priv.set(this, st);
 
-      this.sessionMeta = null;
-      this.moves = [];
-      this.tabSwitches = 0;
-      this.tabSwitchesOwnTurn = 0;
-      this.copyAttempts = 0;
-      this.events = [];
-      this.onUpdate = null;
-      this.onTelemetryEvent = null;
-
-      this._bindListeners();
-    }
-
-    _bindListeners() {
       const recordBlur = (source) => {
-        if (!this.active) return;
+        if (!st.active) return;
         const now = Date.now();
         // Prevent double-counting visibilitychange + window.blur within 450ms
-        if (now - this.lastBlurTimestamp < 450) return;
-        this.lastBlurTimestamp = now;
+        if (now - st.lastBlurTimestamp < 450) return;
+        st.lastBlurTimestamp = now;
 
-        this.tabSwitches++;
-        const isOwnTurn = this.currentTurn === this.localColor;
+        st.tabSwitches++;
+        const isOwnTurn = st.currentTurn === st.localColor;
         if (isOwnTurn) {
-          this.tabSwitchesOwnTurn++;
-          this.tabBlurInCurrentTurn = true;
+          st.tabSwitchesOwnTurn++;
+          st.tabBlurInCurrentTurn = true;
         }
-        if (this.events.length < 250) {
-          this.events.push({
+        if (st.events.length < 250) {
+          st.events.push({
             type: source,
-            at: new Date().toISOString(),
+            at: new Date(now).toISOString(),
             ownTurn: isOwnTurn,
-            ply: this.moves.length
+            ply: st.moves.length
           });
         }
-        this._emitTelemetryEvent({ type: source, ownTurn: isOwnTurn, ply: this.moves.length });
+        this._emitTelemetryEvent({ type: source, ownTurn: isOwnTurn, ply: st.moves.length });
         this._emitUpdate();
       };
 
       document.addEventListener("visibilitychange", () => {
         if (document.hidden) recordBlur("tab_hidden");
       });
+      window.addEventListener("blur", () => recordBlur("window_blur"));
+    }
 
-      window.addEventListener("blur", () => {
-        recordBlur("window_blur");
-      });
+    get active() {
+      return _priv.get(this).active;
+    }
+
+    get lockedPgn() {
+      return _priv.get(this).lockedPgn;
+    }
+
+    get turnStartedAt() {
+      return _priv.get(this).turnStartedAt;
+    }
+
+    get localColor() {
+      return _priv.get(this).localColor;
+    }
+
+    set localColor(col) {
+      const st = _priv.get(this);
+      // Only permit initial side assignment before moves are recorded
+      if (st.moves.length === 0 && (col === "w" || col === "b")) {
+        st.localColor = col;
+      }
+    }
+
+    set onUpdate(fn) {
+      const st = _priv.get(this);
+      if (typeof fn === "function" || fn === null) st.onUpdate = fn;
+    }
+
+    set onTelemetryEvent(fn) {
+      const st = _priv.get(this);
+      if (typeof fn === "function" || fn === null) st.onTelemetryEvent = fn;
     }
 
     startSession(meta = {}) {
-      this.active = true;
-      this.lockedPgn = Boolean(meta.lockPgn);
-      this.localColor = meta.localColor || "w";
-      this.currentTurn = "w";
-      this.sessionMeta = {
+      const st = _priv.get(this);
+      st.active = true;
+      st.lockedPgn = Boolean(meta.lockPgn);
+      st.localColor = meta.localColor === "b" ? "b" : "w";
+      st.currentTurn = "w";
+      st.sessionMeta = {
         tournamentId: meta.tournamentId || null,
         matchId: meta.matchId || null,
         mode: meta.mode || "tournament",
@@ -72,75 +108,81 @@
     }
 
     stopSession() {
-      this.active = false;
-      this.lockedPgn = false;
+      const st = _priv.get(this);
+      st.active = false;
+      st.lockedPgn = false;
       this._emitUpdate();
     }
 
     resetTelemetry() {
-      this.turnStartedAt = Date.now();
-      this.tabBlurInCurrentTurn = false;
-      this.moves = [];
-      this.tabSwitches = 0;
-      this.tabSwitchesOwnTurn = 0;
-      this.copyAttempts = 0;
-      this.events = [];
+      const st = _priv.get(this);
+      st.turnStartedAt = Date.now();
+      st.tabBlurInCurrentTurn = false;
+      st.moves = [];
+      st.tabSwitches = 0;
+      st.tabSwitchesOwnTurn = 0;
+      st.copyAttempts = 0;
+      st.events = [];
       this._emitUpdate();
     }
 
     markTurnStart(turnColor) {
-      this.currentTurn = turnColor;
-      this.turnStartedAt = Date.now();
-      this.tabBlurInCurrentTurn = false;
+      const st = _priv.get(this);
+      st.currentTurn = turnColor === "b" ? "b" : "w";
+      st.turnStartedAt = Date.now();
+      st.tabBlurInCurrentTurn = false;
     }
 
     recordMove(moveObj, color, explicitTimeMs) {
-      if (!this.active) return;
-      if (!moveObj || this.moves.length >= 600) return;
+      const st = _priv.get(this);
+      if (!st.active || !moveObj || st.moves.length >= 600) return;
       const now = Date.now();
       const elapsed =
         typeof explicitTimeMs === "number" && Number.isFinite(explicitTimeMs)
           ? Math.max(0, Math.min(3600000, explicitTimeMs))
-          : Math.max(0, now - this.turnStartedAt);
+          : Math.max(0, now - st.turnStartedAt);
 
-      this.moves.push({
-        ply: this.moves.length + 1,
+      const blurBefore = color === st.localColor ? st.tabBlurInCurrentTurn : false;
+      st.moves.push({
+        ply: st.moves.length + 1,
         color,
         san: moveObj.san,
         from: moveObj.from,
         to: moveObj.to,
         moveTimeMs: elapsed,
-        tabBlurBeforeMove: color === this.localColor ? this.tabBlurInCurrentTurn : false,
+        tabBlurBeforeMove: blurBefore,
         at: new Date(now).toISOString()
       });
 
       this._emitTelemetryEvent({
         type: "move",
-        ply: this.moves.length,
+        ply: st.moves.length,
         color,
         moveTimeMs: elapsed,
-        tabBlurBeforeMove: color === this.localColor ? this.tabBlurInCurrentTurn : false
+        tabBlurBeforeMove: blurBefore
       });
-      this.tabBlurInCurrentTurn = false;
+      st.tabBlurInCurrentTurn = false;
       this._emitUpdate();
     }
 
     recordBlockedCopy() {
-      if (!this.active) return;
-      this.copyAttempts++;
-      if (this.events.length < 250) {
-        this.events.push({
+      const st = _priv.get(this);
+      if (!st.active) return;
+      st.copyAttempts++;
+      if (st.events.length < 250) {
+        st.events.push({
           type: "copy_blocked",
           at: new Date().toISOString(),
-          ply: this.moves.length
+          ply: st.moves.length
         });
       }
-      this._emitTelemetryEvent({ type: "copy_blocked", ply: this.moves.length });
+      this._emitTelemetryEvent({ type: "copy_blocked", ply: st.moves.length });
       this._emitUpdate();
     }
 
     getLiveMetrics() {
-      const ownMoves = this.moves.filter((m) => m.color === this.localColor);
+      const st = _priv.get(this);
+      const ownMoves = st.moves.filter((m) => m.color === st.localColor);
       const avgMs = ownMoves.length
         ? ownMoves.reduce((acc, m) => acc + m.moveTimeMs, 0) / ownMoves.length
         : 0;
@@ -148,38 +190,39 @@
       const tr = window.ChessI18n ? (k, v) => window.ChessI18n.t(k, v) : null;
       let riskLevel = "low";
       let riskLabel = tr ? tr("ac_safe") : "Aman";
-      if (this.tabSwitchesOwnTurn >= 5 || this.copyAttempts >= 2) {
+      if (st.tabSwitchesOwnTurn >= 5 || st.copyAttempts >= 2) {
         riskLevel = "high";
         riskLabel = tr ? tr("ac_high") : "Curiga Tinggi";
-      } else if (this.tabSwitchesOwnTurn >= 2 || this.copyAttempts >= 1) {
+      } else if (st.tabSwitchesOwnTurn >= 2 || st.copyAttempts >= 1) {
         riskLevel = "warn";
         riskLabel = tr ? tr("ac_warn") : "Perlu Tinjauan";
       }
 
-      return {
-        tabSwitches: this.tabSwitchesOwnTurn,
+      return Object.freeze({
+        tabSwitches: st.tabSwitchesOwnTurn,
         avgMoveSec: (avgMs / 1000).toFixed(1),
-        lockedPgn: this.lockedPgn,
+        lockedPgn: st.lockedPgn,
         riskLevel,
         riskLabel
-      };
+      });
     }
 
     exportBundle(pgn, extraMeta = {}) {
+      const st = _priv.get(this);
       return {
         version: 1,
         meta: {
-          ...(this.sessionMeta || {}),
+          ...(st.sessionMeta || {}),
           ...extraMeta,
           exportedAt: new Date().toISOString()
         },
         pgn: pgn || "",
         telemetry: {
-          tabSwitches: this.tabSwitches,
-          tabSwitchesOwnTurn: this.tabSwitchesOwnTurn,
-          copyAttempts: this.copyAttempts,
-          moves: this.moves,
-          events: this.events
+          tabSwitches: st.tabSwitches,
+          tabSwitchesOwnTurn: st.tabSwitchesOwnTurn,
+          copyAttempts: st.copyAttempts,
+          moves: st.moves.map((m) => ({ ...m })),
+          events: st.events.map((e) => ({ ...e }))
         }
       };
     }
@@ -207,20 +250,17 @@
         try {
           data = JSON.parse(input);
         } catch (_) {
-          // Allow raw PGN paste as fallback
           data = { pgn: input, telemetry: { moves: [], tabSwitchesOwnTurn: 0, copyAttempts: 0 } };
         }
       }
-      if (!data || typeof data !== "object") {
-        data = {};
-      }
+      if (!data || typeof data !== "object") data = {};
 
       const Chess = window.ShidoLibs && window.ShidoLibs.Chess;
       const pgn = data.pgn || "";
       let pgnValid = false;
       let totalPlies = 0;
 
-      if (Chess && pgn.trim()) {
+      if (Chess && String(pgn).trim()) {
         try {
           const checker = new Chess();
           checker.loadPgn(pgn);
@@ -246,7 +286,6 @@
         ? times.reduce((a, b) => a + Math.pow(b - avgMs, 2), 0) / times.length
         : 0;
       const stdDevMs = Math.sqrt(variance);
-
       const blurBeforeMoves = moves.filter((m) => Boolean(m && m.tabBlurBeforeMove)).length;
       const sub300ms = times.filter((t) => t < 300).length;
 
@@ -262,21 +301,16 @@
             : `Telemetri langkah tidak lengkap (${times.length}/${totalPlies} ply) — indikasi log telemetri dimodifikasi/dihapus.`
         );
       }
-
       if (tabOwn >= 3) {
         score += 35;
         flags.push(
-          tr
-            ? tr("audit_flag_tabs", { n: tabOwn })
-            : `Sering pindah tab saat giliran sendiri (${tabOwn}x).`
+          tr ? tr("audit_flag_tabs", { n: tabOwn }) : `Sering pindah tab saat giliran sendiri (${tabOwn}x).`
         );
       }
       if (blurBeforeMoves >= 2) {
         score += 30;
         flags.push(
-          tr
-            ? tr("audit_flag_blur", { n: blurBeforeMoves })
-            : `Terdeteksi ${blurBeforeMoves} langkah dilakukan tepat setelah pindah tab.`
+          tr ? tr("audit_flag_blur", { n: blurBeforeMoves }) : `Terdeteksi ${blurBeforeMoves} langkah dilakukan tepat setelah pindah tab.`
         );
       }
       if (times.length >= 12 && avgMs > 1800 && stdDevMs < 650) {
@@ -301,9 +335,7 @@
       if (copyTries > 0) {
         score += 15;
         flags.push(
-          tr
-            ? tr("audit_flag_copy", { n: copyTries })
-            : `Percobaan menyalin FEN/PGN saat dikunci (${copyTries}x).`
+          tr ? tr("audit_flag_copy", { n: copyTries }) : `Percobaan menyalin FEN/PGN saat dikunci (${copyTries}x).`
         );
       }
 
@@ -326,17 +358,25 @@
     }
 
     _emitTelemetryEvent(evt) {
-      if (this.active && typeof this.onTelemetryEvent === "function") {
-        this.onTelemetryEvent(evt);
+      const st = _priv.get(this);
+      if (st.active && typeof st.onTelemetryEvent === "function") {
+        st.onTelemetryEvent(evt);
       }
     }
 
     _emitUpdate() {
-      if (typeof this.onUpdate === "function") {
-        this.onUpdate(this.getLiveMetrics());
+      const st = _priv.get(this);
+      if (typeof st.onUpdate === "function") {
+        st.onUpdate(this.getLiveMetrics());
       }
     }
   }
 
-  window.AntiCheat = new AntiCheatMonitor();
+  Object.freeze(AntiCheatMonitor.prototype);
+  const monitor = new AntiCheatMonitor();
+  Object.defineProperty(window, "AntiCheat", {
+    value: Object.freeze(monitor),
+    writable: false,
+    configurable: false
+  });
 })();

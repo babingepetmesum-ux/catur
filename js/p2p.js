@@ -14,12 +14,17 @@
       this.handlers = {};
       this.isHost = false;
       this.lastStateProvider = null;
+      this._authPayload = null;
       this._helloTimer = 0;
     }
 
     _generateClientId() {
       if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
       return "p-" + Math.random().toString(36).slice(2) + Date.now().toString(36);
+    }
+
+    buildRoomAuthMessage(roomCode, clientId, walletAddress, ts) {
+      return `MySatpam P2P Room Auth\nRoom: ${roomCode}\nClient: ${clientId}\nWallet: ${String(walletAddress || "").toLowerCase()}\nTs: ${ts}`;
     }
 
     _allowPeerMessage(peerId) {
@@ -48,18 +53,35 @@
 
       const loadTrystero = window.ShidoLibs && window.ShidoLibs.loadTrystero;
       if (!loadTrystero) {
-        throw new Error("Trystero P2P loader belum siap.");
+        throw new Error("Trystero P2P loader is not ready.");
       }
 
       const cleanCode = String(roomCode || "").trim().slice(0, 48);
       if (!cleanCode) {
-        throw new Error("Kode room P2P tidak valid.");
+        throw new Error("Invalid P2P room code.");
+      }
+
+      const resolveWallet = () =>
+        typeof options.getWalletAddress === "function"
+          ? options.getWalletAddress()
+          : options.walletAddress || null;
+
+      let authProof = null;
+      if (typeof options.signAuth === "function") {
+        const wallet = resolveWallet();
+        if (wallet) {
+          const ts = Date.now();
+          const msg = this.buildRoomAuthMessage(cleanCode, this.clientId, wallet, ts);
+          const signature = await options.signAuth(msg);
+          authProof = { walletSig: signature, authTs: ts, authRoom: cleanCode };
+        }
       }
 
       const joinRoom = await loadTrystero();
       this.roomCode = cleanCode;
       this.displayName = String(options.displayName || "Pemain").trim().slice(0, 24) || "Pemain";
       this.isHost = Boolean(options.isHost);
+      this._authPayload = authProof;
 
       const appId = options.appId || "shidochess-p2p-arena-v1";
       this.room = joinRoom({ appId }, this.roomCode);
@@ -69,13 +91,7 @@
       const control = this.room.makeAction("control");
       const chat = this.room.makeAction("chat");
       const sig = this.room.makeAction("sig");
-
       this.actions = { hello, move, control, chat, sig };
-
-      const resolveWallet = () =>
-        typeof options.getWalletAddress === "function"
-          ? options.getWalletAddress()
-          : options.walletAddress || null;
 
       const resolveProfile = () =>
         typeof options.getProfile === "function" ? options.getProfile() : null;
@@ -85,9 +101,10 @@
         const prof = resolveProfile();
         const payload = {
           clientId: this.clientId,
-          displayName: (prof && prof.name) ? String(prof.name).slice(0, 24) : this.displayName,
+          displayName: prof && prof.name ? String(prof.name).slice(0, 24) : this.displayName,
           walletAddress: resolveWallet(),
           isHost: this.isHost,
+          ...(this._authPayload || {}),
           ...snapshot
         };
         if (targetPeer) {
@@ -158,6 +175,7 @@
       }
       this.room = null;
       this.roomCode = null;
+      this._authPayload = null;
       this.actions = {};
       this.peers.clear();
       this.rateBuckets.clear();

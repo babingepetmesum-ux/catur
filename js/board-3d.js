@@ -78,6 +78,10 @@
   const classicTemplateCache = new Map(); // key -> THREE.Group
   const reliefTemplateCache = new Map(); // key -> THREE.Group
   const reliefLoadStarted = new Set();
+  const MAX_RELIEF_THEMES = 2;
+  const reliefThemeLru = [];
+  const PARTICLE_POOL_SIZE = 72;
+  const particlePool = [];
   const squareMeshes = new Map(); // 'e4' -> Mesh
   const squareOverlayMeshes = new Map(); // 'e4' -> Mesh
   const roleMarkerMatCache = new Map(); // 'wK' -> MeshBasicMaterial
@@ -1046,8 +1050,72 @@
     return `assets/pieces/views/${pieceKey}_${viewName}.png?v=3d17`;
   }
 
+  function disposeReliefTheme(themeName) {
+    if (!themeName) return;
+    const prefix = `${themeName}:`;
+    const res = sharedResources;
+    const sharedSet = new Set();
+    if (res) {
+      Object.values(res).forEach((item) => {
+        if (item) sharedSet.add(item);
+      });
+    }
+    const disposedMats = new Set();
+    const disposedGeos = new Set();
+    const disposedTex = new Set();
+
+    for (const [cacheKey, group] of reliefTemplateCache.entries()) {
+      if (!cacheKey.startsWith(prefix)) continue;
+      if (group && typeof group.traverse === "function") {
+        group.traverse((obj) => {
+          if (obj.geometry && !sharedSet.has(obj.geometry) && !disposedGeos.has(obj.geometry)) {
+            obj.geometry.dispose();
+            disposedGeos.add(obj.geometry);
+          }
+          const mats = Array.isArray(obj.material) ? obj.material : (obj.material ? [obj.material] : []);
+          if (obj.customDepthMaterial) mats.push(obj.customDepthMaterial);
+          mats.forEach((mat) => {
+            if (!mat || sharedSet.has(mat) || disposedMats.has(mat)) return;
+            if (mat.map && !sharedSet.has(mat.map) && !disposedTex.has(mat.map)) {
+              mat.map.dispose();
+              disposedTex.add(mat.map);
+            }
+            if (mat.emissiveMap && !sharedSet.has(mat.emissiveMap) && !disposedTex.has(mat.emissiveMap)) {
+              mat.emissiveMap.dispose();
+              disposedTex.add(mat.emissiveMap);
+            }
+            mat.dispose();
+            disposedMats.add(mat);
+          });
+        });
+      }
+      reliefTemplateCache.delete(cacheKey);
+    }
+
+    for (const startKey of Array.from(reliefLoadStarted)) {
+      if (startKey.startsWith(prefix)) {
+        reliefLoadStarted.delete(startKey);
+      }
+    }
+  }
+
+  function touchReliefThemeLru(reliefTheme) {
+    if (!reliefTheme) return;
+    const idx = reliefThemeLru.indexOf(reliefTheme);
+    if (idx >= 0) reliefThemeLru.splice(idx, 1);
+    reliefThemeLru.push(reliefTheme);
+
+    while (reliefThemeLru.length > MAX_RELIEF_THEMES) {
+      const oldest = reliefThemeLru[0];
+      if (lastSyncSnapshot && lastSyncSnapshot.theme === oldest) break;
+      reliefThemeLru.shift();
+      disposeReliefTheme(oldest);
+    }
+  }
+
   function preloadAllReliefModels(theme = "fantasy") {
     const reliefTheme = CUSTOM_RELIEF_THEMES.has(theme) ? theme : "fantasy";
+    touchReliefThemeLru(reliefTheme);
     PIECE_KEYS.forEach((pieceKey) => {
       RELIEF_VIEW_NAMES.forEach((viewName) => {
         const cacheKey = `${reliefTheme}:${pieceKey}_${viewName}`;
@@ -1055,13 +1123,16 @@
         reliefLoadStarted.add(cacheKey);
         const img = new Image();
         img.onload = () => {
-          if (!initialized) return;
+          if (!initialized || !reliefLoadStarted.has(cacheKey)) return;
           buildPhotoReliefFromImage(img, cacheKey, pieceKey, viewName, reliefTheme);
           modelRevision++;
           clearTimeout(reliefSyncTimer);
           reliefSyncTimer = setTimeout(() => {
             if (lastSyncSnapshot) syncBoard(lastSyncSnapshot);
           }, 25);
+        };
+        img.onerror = () => {
+          reliefLoadStarted.delete(cacheKey);
         };
         img.src = getViewImageUrl(pieceKey, viewName, reliefTheme);
       });
@@ -1310,17 +1381,41 @@
   }
 
   // ---------- Particles & Special Moment VFX ----------
-  function spawnBurstParticles(x, y, z, colorHex, count = 14, speed = 2.1, gravity = 4.2, size = 0.048) {
-    if (count <= 0) return;
+  function acquirePooledSphereParticle(colorHex) {
+    if (particlePool.length > 0) {
+      const reused = particlePool.pop();
+      reused.material.color.setHex(colorHex);
+      reused.material.opacity = 0.95;
+      return reused;
+    }
     const { vfxSphereGeo } = getSharedResources();
-    const baseMat = new THREE.MeshBasicMaterial({
+    const mat = new THREE.MeshBasicMaterial({
       color: colorHex,
       transparent: true,
       opacity: 0.95
     });
+    return new THREE.Mesh(vfxSphereGeo, mat);
+  }
 
-    for (let i = 0; i < count; i++) {
-      const p = new THREE.Mesh(vfxSphereGeo, i === 0 ? baseMat : baseMat.clone());
+  function releaseBurstParticle(p) {
+    if (!p || !p.mesh) return;
+    fxGroup.remove(p.mesh);
+    if (!p.isRing && particlePool.length < PARTICLE_POOL_SIZE) {
+      particlePool.push(p.mesh);
+      return;
+    }
+    if (p.disposeGeo && p.mesh.geometry) p.mesh.geometry.dispose();
+    if (p.mesh.material) p.mesh.material.dispose();
+  }
+
+  function spawnBurstParticles(x, y, z, colorHex, count = 14, speed = 2.1, gravity = 4.2, size = 0.048) {
+    if (count <= 0) return;
+    const roomLeft = Math.max(0, PARTICLE_POOL_SIZE - activeParticles.length);
+    const spawnCount = Math.min(count, roomLeft);
+    if (spawnCount <= 0) return;
+
+    for (let i = 0; i < spawnCount; i++) {
+      const p = acquirePooledSphereParticle(colorHex);
       p.scale.setScalar(size / 0.06);
       p.position.set(x, y, z);
       fxGroup.add(p);
@@ -1972,9 +2067,7 @@
       }
 
       if (ratio >= 1) {
-        fxGroup.remove(p.mesh);
-        if (p.disposeGeo) p.mesh.geometry.dispose();
-        p.mesh.material.dispose();
+        releaseBurstParticle(p);
         activeParticles.splice(i, 1);
       }
     }
@@ -2269,6 +2362,32 @@
 
       mountEl.innerHTML = "";
       mountEl.appendChild(renderer.domElement);
+
+      renderer.domElement.addEventListener("webglcontextlost", (e) => {
+        e.preventDefault();
+        isPaused = true;
+        if (animFrameId) {
+          cancelAnimationFrame(animFrameId);
+          animFrameId = 0;
+        }
+        mountEl.classList.add("hidden");
+        const fallbackEl = document.getElementById("boardPerspective");
+        if (fallbackEl) fallbackEl.classList.remove("hidden");
+        console.warn("WebGL context lost: fallback ke papan CSS.");
+      });
+
+      renderer.domElement.addEventListener("webglcontextrestored", () => {
+        const vpEl = document.getElementById("boardViewport");
+        const inClassic2D = Boolean(vpEl && vpEl.classList.contains("classic-2d-mode"));
+        const fallbackEl = document.getElementById("boardPerspective");
+        if (!inClassic2D) {
+          mountEl.classList.remove("hidden");
+          if (fallbackEl) fallbackEl.classList.add("hidden");
+        }
+        modelRevision++;
+        if (lastSyncSnapshot) syncBoard(lastSyncSnapshot);
+        setPaused(inClassic2D);
+      });
 
       camera = new THREE.PerspectiveCamera(39, width / height, 0.1, 80);
       controls = new OrbitControlsCtor(camera, renderer.domElement);
