@@ -2302,6 +2302,10 @@
       return;
     }
     animFrameId = requestAnimationFrame(animate);
+    if (document.hidden) {
+      lastFrameTime = now;
+      return;
+    }
     const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameTime) / 1000));
     lastFrameTime = now;
     const elapsed = now * 0.001;

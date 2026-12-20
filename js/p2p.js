@@ -1,9 +1,10 @@
 (function () {
   const RATE_WINDOW_MS = 2000;
   const RATE_MAX_MSGS = 28;
-  const LOBBY_ROOM_ID = "__mysatpam_public_lobby_v1__";
+  const LOBBY_ROOM_PREFIX = "__mysatpam_public_lobby_v1";
   const LOBBY_APP_ID = "shidochess-p2p-arena-v1";
-  const LOBBY_TTL_MS = 16000;
+  const LOBBY_TTL_MS = 22000;
+  const MAX_LOBBY_ENTRIES = 60;
   const VALID_LOBBY_TC = new Set(["0|0", "180|2", "300|0", "600|0"]);
 
   class P2PManager {
@@ -21,16 +22,24 @@
       this._authPayload = null;
       this._helloTimer = 0;
 
-      // Public matchmaking lobby state
+      // Public matchmaking lobby state (sharded channels 1..5 to avoid mesh overload)
+      this.lobbyChannel = 1;
       this.lobbyRoom = null;
       this.lobbyActions = {};
-      this.lobbyEntries = new Map(); // userId -> { userId, clientId, roomCode, displayName, opponentName, playerCount, maxPlayers, timeControl, ts, isSelf }
+      this.lobbyEntries = new Map();
       this.lobbyCallbacks = [];
       this.lobbyAnnounceData = null;
       this._lobbyBeatTimer = 0;
       this._lobbyPruneTimer = 0;
+      this._lobbyEmitTimer = 0;
       this._helloRetryTimer = 0;
       this.lobbyRateBuckets = new Map();
+    }
+
+    _getLobbyTopic() {
+      return this.lobbyChannel === 1
+        ? `${LOBBY_ROOM_PREFIX}__`
+        : `${LOBBY_ROOM_PREFIX}_ch${this.lobbyChannel}__`;
     }
 
     _generateClientId() {
@@ -176,11 +185,21 @@
       return b.count <= 20;
     }
 
-    _emitLobbyChange() {
-      const list = this.getLobbyRooms();
-      this.lobbyCallbacks.forEach((cb) => {
-        try { cb(list); } catch (_) {}
-      });
+    _emitLobbyChange(immediate = false) {
+      const dispatch = () => {
+        this._lobbyEmitTimer = 0;
+        const list = this.getLobbyRooms();
+        this.lobbyCallbacks.forEach((cb) => {
+          try { cb(list); } catch (_) {}
+        });
+      };
+      if (immediate) {
+        clearTimeout(this._lobbyEmitTimer);
+        dispatch();
+        return;
+      }
+      if (this._lobbyEmitTimer) return;
+      this._lobbyEmitTimer = setTimeout(dispatch, 180);
     }
 
     _pruneLobbyExpired() {
@@ -208,7 +227,7 @@
       if (!loadTrystero) return;
 
       const joinRoom = await loadTrystero();
-      this.lobbyRoom = joinRoom({ appId: LOBBY_APP_ID }, LOBBY_ROOM_ID);
+      this.lobbyRoom = joinRoom({ appId: LOBBY_APP_ID }, this._getLobbyTopic());
       const announce = this.lobbyRoom.makeAction("announce");
       const close = this.lobbyRoom.makeAction("close");
       this.lobbyActions = { announce, close };
@@ -221,6 +240,10 @@
         if (!/^[a-zA-Z0-9_-]{1,24}$/.test(roomCode)) return;
         const clientId = String(data.clientId || "").slice(0, 64);
         if (!clientId || clientId === this.clientId) return;
+        if (!this.lobbyEntries.has(uid) && this.lobbyEntries.size >= MAX_LOBBY_ENTRIES) {
+          this._pruneLobbyExpired();
+          if (this.lobbyEntries.size >= MAX_LOBBY_ENTRIES) return;
+        }
         const timeControl = VALID_LOBBY_TC.has(data.timeControl) ? data.timeControl : "300|0";
         const displayName =
           String(data.displayName || "Pemain").replace(/[\u0000-\u001F\u007F]/g, "").trim().slice(0, 20) ||
@@ -241,7 +264,7 @@
           receivedAt: Date.now(),
           isSelf: false
         });
-        this._emitLobbyChange();
+        this._emitLobbyChange(false);
       });
 
       close.onMessage((data, ctx) => {
@@ -323,7 +346,30 @@
       };
       pushBeat();
       clearInterval(this._lobbyBeatTimer);
-      this._lobbyBeatTimer = setInterval(pushBeat, 4000);
+      this._lobbyBeatTimer = setInterval(pushBeat, count === 2 ? 8500 : 4000);
+    }
+
+    async setLobbyChannel(ch) {
+      const next = Math.max(1, Math.min(5, Math.round(Number(ch) || 1)));
+      if (next === this.lobbyChannel && this.lobbyRoom) return next;
+      const savedAnnounce = this.lobbyAnnounceData ? { ...this.lobbyAnnounceData } : null;
+      this.stopLobbyAnnounce();
+      if (this.lobbyRoom && typeof this.lobbyRoom.leave === "function") {
+        try {
+          Promise.resolve(this.lobbyRoom.leave()).catch(() => {});
+        } catch (_) {}
+      }
+      this.lobbyRoom = null;
+      this.lobbyActions = {};
+      this.lobbyEntries.clear();
+      this.lobbyRateBuckets.clear();
+      this.lobbyChannel = next;
+      this._emitLobbyChange(true);
+      await this.joinLobby();
+      if (savedAnnounce) {
+        await this.announceLobbyHost(savedAnnounce);
+      }
+      return this.lobbyChannel;
     }
 
     stopLobbyAnnounce() {
@@ -338,7 +384,7 @@
           .send({ clientId: this.clientId, roomCode: oldRoom })
           .catch(() => {});
       }
-      this._emitLobbyChange();
+      this._emitLobbyChange(true);
     }
 
     getLobbyRooms() {

@@ -3438,14 +3438,16 @@
     visibleItems.forEach((t) => container.appendChild(buildTournamentCard(t, myId, nowSec)));
   }
 
-  async function renderTournaments() {
+  async function renderTournaments(opts = {}) {
     const container = $("tournamentList");
     if (!container) return;
     if (!state.cachedTournaments.length) {
       container.innerHTML = `<div class="muted center-empty">${escapeHtml(T("tourney_loading"))}</div>`;
     }
     try {
-      const list = await window.ShidoWeb3.listTournaments();
+      const list = await window.ShidoWeb3.listTournaments({
+        forceRefresh: Boolean(opts && opts.forceRefresh)
+      });
       state.cachedTournaments = list;
 
       const srvUrl = window.ShidoWeb3.tournamentServerUrl;
@@ -4145,6 +4147,19 @@
       });
     }
 
+    document.querySelectorAll("#p2pLobbyChannelBar .lobby-ch-btn[data-ch]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const ch = Number(btn.dataset.ch || 1);
+        document
+          .querySelectorAll("#p2pLobbyChannelBar .lobby-ch-btn")
+          .forEach((b) => b.classList.toggle("active", b === btn));
+        if (window.ChessP2P && typeof window.ChessP2P.setLobbyChannel === "function") {
+          await window.ChessP2P.setLobbyChannel(ch);
+          renderP2PLobby();
+        }
+      });
+    });
+
     if ($("p2pPublishLobby")) {
       $("p2pPublishLobby").addEventListener("change", async (e) => {
         if (state.mode !== "casual-p2p" || !window.ChessP2P.roomCode || state.p2pConnected) return;
@@ -4556,7 +4571,7 @@
       });
     }
 
-    $("btnRefreshTourneys").addEventListener("click", renderTournaments);
+    $("btnRefreshTourneys").addEventListener("click", () => renderTournaments({ forceRefresh: true }));
     if ($("btnSwitchModeAi")) {
       $("btnSwitchModeAi").addEventListener("click", () => {
         document.querySelector('[data-tab="ai"]')?.click();
