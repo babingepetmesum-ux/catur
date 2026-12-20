@@ -3137,6 +3137,10 @@ body.arena-fullscreen.drawer-open .side-column {
   display: none !important;
 }
 
+.board-viewport.classic-2d-mode {
+  touch-action: pan-y;
+}
+
 .board-viewport.classic-2d-mode .board-perspective {
   perspective: none;
   width: clamp(320px, calc(100vh - 268px), 492px);
