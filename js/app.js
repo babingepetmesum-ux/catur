@@ -3,8 +3,8 @@
 
   const state = {
     chess: null,
-    mode: "ai", // 'ai' | 'casual-local' | 'casual-p2p' | 'tournament'
-    playerColor: "w", // local controllable color ('both' in casual-local)
+    mode: "ai", // 'ai' | 'casual-p2p' | 'tournament'
+    playerColor: "w",
     flipped: false,
     selectedSquare: null,
     legalTargets: [],
@@ -127,9 +127,22 @@
         });
       } else if (window.ChessP2P && window.ChessP2P.roomCode) {
         $("p2pStatusBox").textContent = T("p2p_room_active", {
-          code: window.ChessP2P.roomCode
+          code: formatRoomLabel(window.ChessP2P.roomCode)
         });
       }
+    }
+    syncChatConnectionUI();
+    updateP2PRoomButtons();
+    renderP2PLobby();
+    if (window.ChessPwEmotes && $("pwEmoteGrid")) {
+      window.ChessPwEmotes.refreshPickerLabels($("pwEmoteGrid"));
+      document.querySelectorAll("#pwQuickEmotes .emote-quick-btn").forEach((btn) => {
+        const lbl = window.ChessPwEmotes.getLabel(btn.dataset.pwCode);
+        if (lbl) {
+          btn.title = lbl;
+          btn.setAttribute("aria-label", lbl);
+        }
+      });
     }
     if ($("tournamentList")) renderFilteredTournamentList();
     renderAutoAuditPanel();
@@ -250,7 +263,7 @@
 
   function recordProfileGameOutcome(winnerColor) {
     const acc = window.ShidoWeb3 && window.ShidoWeb3.account;
-    if (!acc || state.mode === "casual-local") return;
+    if (!acc) return;
     const cur = getWalletProfile(acc);
     const stats = { ...cur.stats, games: cur.stats.games + 1 };
     if (winnerColor === "draw") stats.draws += 1;
@@ -390,8 +403,11 @@
     state.lastTickAt = null;
 
     if (state.mode !== "casual-p2p" && state.mode !== "tournament") {
+      state.p2pConnected = false;
       state.lockedPeerId = null;
       window.ChessP2P.leave();
+      updateP2PRoomButtons();
+      syncChatConnectionUI();
     }
 
     if (state.mode === "ai") {
@@ -401,10 +417,6 @@
       state.playerColor = pCol;
       state.aiColor = pCol === "w" ? "b" : "w";
       state.flipped = pCol === "b";
-      state.opponentWallet = null;
-    } else if (state.mode === "casual-local") {
-      state.playerColor = "both";
-      state.flipped = false;
       state.opponentWallet = null;
     } else {
       state.playerColor = config.playerColor || "w";
@@ -445,14 +457,7 @@
     if (!btnW || !btnB) return;
 
     const isLockedOnline = state.mode === "casual-p2p" || state.mode === "tournament";
-    const activeSide =
-      state.mode === "casual-local"
-        ? state.flipped
-          ? "b"
-          : "w"
-        : state.playerColor === "b"
-        ? "b"
-        : "w";
+    const activeSide = state.playerColor === "b" ? "b" : "w";
 
     btnW.classList.toggle("active", activeSide === "w");
     btnB.classList.toggle("active", activeSide === "b");
@@ -487,7 +492,7 @@
       $("btnFsRestart").classList.toggle("hidden", restartHidden);
     }
     $("btnOfferDraw").classList.toggle("hidden", !isOnlineOrTourney || Boolean(state.serverMatchKey));
-    $("btnResign").classList.toggle("hidden", state.mode === "casual-local");
+    $("btnResign").classList.remove("hidden");
     $("antiCheatBanner").classList.toggle("hidden", state.mode !== "tournament");
     syncFullscreenSideUI();
   }
@@ -563,7 +568,6 @@
   function canLocalPlayerMove() {
     if (!state.chess || state.gameOver || state.aiThinking) return false;
     const turn = state.chess.turn();
-    if (state.mode === "casual-local") return true;
     if (state.mode === "ai") return turn === state.playerColor;
     if (state.mode === "tournament" && state.serverMatchKey) {
       return Boolean(state.tourneySocket && state.tourneySocket.connected && turn === state.playerColor);
@@ -689,11 +693,6 @@
     // Sound FX
     if (state.chess.inCheck()) window.ChessSound.playCheck();
     else window.ChessSound.playMove(moveObj);
-
-    // Local pass & play auto-flip
-    if (state.mode === "casual-local" && $("localAutoFlip").checked && !state.chess.isGameOver()) {
-      state.flipped = state.chess.turn() === "b";
-    }
 
     renderAll();
 
@@ -1502,13 +1501,7 @@
           ? `${T("comp_label", { diff: diffText })}${state.aiThinking ? T("thinking_suffix") : ""}`
           : T("you");
       }
-      if (state.mode === "casual-local") {
-        return col === "w" ? T("player_white_label") : T("player_black_label");
-      }
-      if (state.mode === "casual-p2p") {
-        return col === state.playerColor ? T("you") : oppName;
-      }
-      if (state.mode === "tournament") {
+      if (state.mode === "casual-p2p" || state.mode === "tournament") {
         return col === state.playerColor ? T("you") : oppName;
       }
       return sideLabel(col);
@@ -1691,7 +1684,19 @@
         if (state.mode === "casual-p2p" && (!state.chess || state.chess.history().length === 0)) {
           state.lockedPeerId = null;
         }
+        if (
+          state.mode === "casual-p2p" &&
+          window.ChessP2P.isHost &&
+          window.ChessP2P.lobbyAnnounceData
+        ) {
+          window.ChessP2P.announceLobbyHost({
+            ...window.ChessP2P.lobbyAnnounceData,
+            opponentName: "",
+            playerCount: 1
+          });
+        }
         $("p2pStatusBox").textContent = T("p2p_peer_left");
+        syncChatConnectionUI();
         renderBoard();
       },
       onPeerHello: (data, peerId) => {
@@ -1733,6 +1738,7 @@
           state.lockedPeerId = peerId;
         } else {
           if (state.lockedPeerId && peerId !== state.lockedPeerId && state.p2pConnected) {
+            window.ChessP2P.sendControl({ kind: "room_full" }, peerId);
             return;
           }
           state.lockedPeerId = peerId;
@@ -1823,11 +1829,22 @@
           } catch (_) {}
         }
 
+        if (state.mode === "casual-p2p" && window.ChessP2P.isHost && window.ChessP2P.lobbyAnnounceData) {
+          window.ChessP2P.announceLobbyHost({
+            ...window.ChessP2P.lobbyAnnounceData,
+            opponentName: state.p2pOpponentName,
+            playerCount: 2
+          });
+        }
+        if (window.ChessSound && window.ChessSound.playNotify) {
+          window.ChessSound.playNotify();
+        }
         $("p2pStatusBox").textContent = T("p2p_connected_status", {
           opp: state.p2pOpponentName,
           side: sideLabel(state.playerColor)
         });
-        $("p2pChatBox").classList.remove("hidden");
+        syncChatConnectionUI();
+        updateP2PRoomButtons();
         updateToolbarAndBanners();
         renderAll();
       },
@@ -1857,6 +1874,11 @@
         );
       },
       onControl: (data, peerId) => {
+        if (data && data.kind === "room_full" && state.mode === "casual-p2p" && !state.p2pConnected) {
+          leaveP2PRoom(true);
+          showToast(T("toast_p2p_room_full"), "warn");
+          return;
+        }
         if (!isAuthorizedPeer(peerId) || typeof data.kind !== "string") return;
 
         switch (data.kind) {
@@ -1948,10 +1970,10 @@
       },
       onChat: (data, peerId) => {
         if (!isAuthorizedPeer(peerId) || typeof data.text !== "string") return;
-        const cleanText = sanitizeText(data.text, 140);
+        const cleanText = sanitizeText(data.text, 200);
         if (!cleanText) return;
-        const cleanSender = sanitizeText(data.sender, 24) || "Lawan";
-        appendChatLine(cleanSender, cleanText);
+        const cleanSender = sanitizeText(data.sender, 24) || T("opponent_default");
+        appendChatLine({ isSelf: false, sender: cleanSender, text: cleanText });
       },
       onSignature: (data, peerId) => {
         if (!isAuthorizedPeer(peerId)) return;
@@ -2010,27 +2032,269 @@
     });
   }
 
-  function appendChatLine(sender, text) {
+  function syncChatConnectionUI() {
+    const pill = $("p2pChatConnPill");
+    if (!pill) return;
+    const isLive = Boolean(state.p2pConnected);
+    pill.classList.toggle("live", isLive);
+    pill.textContent = isLive ? T("chat_live_pill") : T("chat_waiting_pill");
+  }
+
+  function clearChatLog() {
     const log = $("p2pChatLog");
-    while (log.children.length >= 60) {
-      log.firstElementChild.remove();
+    if (!log) return;
+    log.querySelectorAll(".chat-msg").forEach((el) => el.remove());
+    const empty = $("p2pChatEmpty");
+    if (empty) empty.classList.remove("hidden");
+  }
+
+  function appendChatLine({ isSelf, sender, text }) {
+    const log = $("p2pChatLog");
+    if (!log) return;
+    const empty = $("p2pChatEmpty");
+    if (empty) empty.classList.add("hidden");
+
+    while (log.querySelectorAll(".chat-msg").length >= 60) {
+      const firstMsg = log.querySelector(".chat-msg");
+      if (!firstMsg) break;
+      firstMsg.remove();
     }
+
     const row = document.createElement("div");
-    const strong = document.createElement("strong");
-    strong.textContent = `${sender}: `;
-    row.appendChild(strong);
-    row.appendChild(document.createTextNode(text));
+    row.className = `chat-msg ${isSelf ? "is-self" : "is-opp"}`;
+
+    const dot = document.createElement("span");
+    dot.className = `chat-dot ${isSelf ? "is-self" : "is-opp"}`;
+    const dotTitle = isSelf ? T("you") : sanitizeText(sender, 24) || T("opponent_default");
+    dot.title = dotTitle;
+    dot.setAttribute("aria-label", dotTitle);
+
+    const bubble = document.createElement("div");
+    bubble.className = "chat-bubble";
+
+    const body = document.createElement("div");
+    body.className = "chat-body";
+    const emoteOnly = window.ChessPwEmotes
+      ? window.ChessPwEmotes.renderRichText(body, text)
+      : ((body.textContent = text), false);
+    if (emoteOnly) bubble.classList.add("is-emote-only");
+
+    const timeEl = document.createElement("span");
+    timeEl.className = "chat-time";
+    const now = new Date();
+    timeEl.textContent = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+
+    bubble.append(body, timeEl);
+    row.append(dot, bubble);
     log.appendChild(row);
     log.scrollTop = log.scrollHeight;
   }
 
-  async function joinP2PRoom(roomCode, modeName, isHost, timeControl) {
+  function normalizeRoomInput(raw) {
+    const clean = String(raw || "").trim().replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 24);
+    if (!clean) return "";
+    if (/^[1-9][0-9]{0,2}$/.test(clean)) return `room-${clean}`;
+    return clean;
+  }
+
+  function formatRoomLabel(code) {
+    const raw = String(code || "");
+    const m = /^room-(\d+)$/i.exec(raw);
+    return m ? `Room ${m[1]}` : raw;
+  }
+
+  function pickNextFreeNumberedRoom(rooms) {
+    const taken = new Set((rooms || []).map((r) => String(r.roomCode || "").toLowerCase()));
+    for (let i = 1; i <= 99; i++) {
+      const candidate = `room-${i}`;
+      if (!taken.has(candidate)) return candidate;
+    }
+    return generateRoomCode();
+  }
+
+  function syncSlotButtonsUI(roomsOverride = null) {
+    const bar = $("p2pSlotBar");
+    if (!bar) return;
+    const rooms = Array.isArray(roomsOverride)
+      ? roomsOverride
+      : window.ChessP2P && typeof window.ChessP2P.getLobbyRooms === "function"
+      ? window.ChessP2P.getLobbyRooms()
+      : [];
+    const byRoom = new Map(rooms.map((r) => [String(r.roomCode || "").toLowerCase(), r]));
+    const inCasualRoom = Boolean(
+      window.ChessP2P && window.ChessP2P.roomCode && state.mode === "casual-p2p"
+    );
+    const activeCode = inCasualRoom
+      ? String(window.ChessP2P.roomCode || "").toLowerCase()
+      : normalizeRoomInput($("p2pRoomInput")?.value || "").toLowerCase();
+
+    bar.querySelectorAll(".room-slot-btn[data-slot]").forEach((btn) => {
+      const slot = String(btn.dataset.slot || "").toLowerCase();
+      const entry = byRoom.get(slot);
+      const count = entry ? (entry.playerCount === 2 ? 2 : 1) : 0;
+      btn.classList.toggle("selected", activeCode === slot);
+      btn.classList.toggle("has-waiting", count === 1);
+      btn.classList.toggle("is-full", count === 2);
+      btn.disabled = inCasualRoom;
+      const capEl = btn.querySelector(".slot-cap");
+      if (capEl) capEl.textContent = count > 0 ? `${count}/2` : "";
+    });
+  }
+
+  function updateP2PRoomButtons() {
+    const inCasualRoom = Boolean(
+      window.ChessP2P && window.ChessP2P.roomCode && state.mode === "casual-p2p"
+    );
+    if ($("btnHostP2p")) $("btnHostP2p").classList.toggle("hidden", inCasualRoom);
+    if ($("btnLeaveP2p")) {
+      $("btnLeaveP2p").classList.toggle("hidden", !inCasualRoom);
+      $("btnLeaveP2p").disabled = !inCasualRoom;
+    }
+    if ($("btnCopyInvite")) $("btnCopyInvite").disabled = !inCasualRoom;
+    if ($("p2pRoomInput")) $("p2pRoomInput").disabled = inCasualRoom;
+    if ($("p2pTimeControl")) $("p2pTimeControl").disabled = inCasualRoom;
+    if ($("btnGenRoom")) $("btnGenRoom").disabled = inCasualRoom;
+    syncSlotButtonsUI();
+  }
+
+  function renderP2PLobby(listOverride = null) {
+    const listEl = $("p2pLobbyList");
+    const countEl = $("p2pLobbyCount");
+    if (!listEl) return;
+    const rooms = Array.isArray(listOverride)
+      ? listOverride
+      : window.ChessP2P && typeof window.ChessP2P.getLobbyRooms === "function"
+      ? window.ChessP2P.getLobbyRooms()
+      : [];
+    syncSlotButtonsUI(rooms);
+    if (countEl) countEl.textContent = String(rooms.length);
+
+    listEl.textContent = "";
+    if (!rooms.length) {
+      const empty = document.createElement("div");
+      empty.className = "lobby-empty";
+      empty.textContent = T("lobby_empty");
+      listEl.appendChild(empty);
+      return;
+    }
+
+    rooms.forEach((item) => {
+      const count = item.playerCount === 2 ? 2 : 1;
+      const isFull = count >= 2;
+      const row = document.createElement("div");
+      row.className = `lobby-row${item.isSelf ? " is-self" : ""}`;
+
+      const info = document.createElement("div");
+      info.className = "lobby-peer-info";
+      const nameEl = document.createElement("div");
+      nameEl.className = "lobby-peer-name";
+      const roomLbl = formatRoomLabel(item.roomCode);
+      const playersLine =
+        isFull && item.opponentName
+          ? `${item.displayName} vs ${item.opponentName}`
+          : item.isSelf
+          ? `${item.displayName} (${T("you")})`
+          : item.displayName;
+      nameEl.textContent = `${roomLbl} · ${playersLine}`;
+
+      const metaEl = document.createElement("div");
+      metaEl.className = "lobby-peer-meta";
+      const tcLbl =
+        item.timeControl === "0|0" ? T("tc_none") : formatTimeControlLabel(item.timeControl);
+      metaEl.textContent = tcLbl;
+      info.append(nameEl, metaEl);
+      row.appendChild(info);
+
+      const rightBox = document.createElement("div");
+      rightBox.className = "lobby-row-right";
+
+      const capPill = document.createElement("span");
+      capPill.className = `lobby-cap-pill${isFull ? " full" : ""}`;
+      capPill.textContent = `${count}/2`;
+      rightBox.appendChild(capPill);
+
+      if (isFull) {
+        const fullTag = document.createElement("span");
+        fullTag.className = "lobby-full-tag";
+        fullTag.textContent = T("lobby_full_badge");
+        rightBox.appendChild(fullTag);
+      } else if (item.isSelf) {
+        const waitTag = document.createElement("span");
+        waitTag.className = "lobby-self-tag";
+        waitTag.textContent = T("lobby_waiting_self");
+        rightBox.appendChild(waitTag);
+      } else {
+        const joinBtn = document.createElement("button");
+        joinBtn.type = "button";
+        joinBtn.className = "lobby-join-btn";
+        joinBtn.textContent = T("lobby_join");
+        joinBtn.addEventListener("click", () => {
+          if ($("p2pRoomInput")) {
+            $("p2pRoomInput").value = formatRoomLabel(item.roomCode).replace(/^Room\s+/i, "");
+          }
+          joinP2PRoom(item.roomCode, "casual-p2p", false, item.timeControl);
+        });
+        rightBox.appendChild(joinBtn);
+      }
+
+      row.appendChild(rightBox);
+      listEl.appendChild(row);
+    });
+  }
+
+  function ensureP2PLobbyStarted() {
+    if (!window.ChessP2P || typeof window.ChessP2P.joinLobby !== "function") return Promise.resolve();
+    return window.ChessP2P.joinLobby((rooms) => renderP2PLobby(rooms)).catch(() => {});
+  }
+
+  function leaveP2PRoom(skipConfirm = false) {
+    if (
+      !skipConfirm &&
+      state.mode === "casual-p2p" &&
+      state.p2pConnected &&
+      !state.gameOver &&
+      state.chess &&
+      state.chess.history().length > 0
+    ) {
+      if (!confirm(T("toast_confirm_leave_p2p"))) return;
+    }
+
+    state.p2pConnected = false;
+    state.p2pOpponentName = T("waiting_opponent");
+    state.opponentWallet = null;
+    state.lockedPeerId = null;
+    state.remoteSeq = 0;
+    state.rematchRequestPending = false;
+    state.drawOfferPending = false;
+
+    if (window.ChessP2P) {
+      window.ChessP2P.stopLobbyAnnounce();
+      window.ChessP2P.leave();
+    }
+    clearChatLog();
+    syncChatConnectionUI();
+    updateP2PRoomButtons();
+
+    if ($("p2pStatusBox")) $("p2pStatusBox").textContent = T("p2p_not_connected");
+
+    startNewGame({
+      mode: "ai",
+      difficulty: $("aiDifficulty") ? $("aiDifficulty").value : 2,
+      playerColor: $("aiPlayerColor") ? $("aiPlayerColor").value : "w",
+      timeControl: $("aiTimeControl") ? $("aiTimeControl").value : "0|0"
+    });
+    showToast(T("toast_p2p_left"));
+  }
+
+  async function joinP2PRoom(roomCode, modeName, isHost, timeControl, joinOpts = {}) {
     try {
       state.p2pConnected = false;
       state.p2pOpponentName = T("waiting_opponent");
       state.opponentWallet = null;
       state.lockedPeerId = null;
       state.remoteSeq = 0;
+      clearChatLog();
+      syncChatConnectionUI();
       startNewGame({
         mode: modeName,
         playerColor: isHost ? "w" : "b",
@@ -2039,11 +2303,13 @@
       $("p2pStatusBox").textContent = T("p2p_connecting_status");
 
       const activeProf = getActiveWalletProfile();
+      const resolvedName =
+        (activeProf && activeProf.name) ||
+        sanitizeText($("p2pDisplayName").value, 24) ||
+        T("player_default");
+
       await window.ChessP2P.join(roomCode, {
-        displayName:
-          (activeProf && activeProf.name) ||
-          sanitizeText($("p2pDisplayName").value, 24) ||
-          T("player_default"),
+        displayName: resolvedName,
         isHost,
         walletAddress: window.ShidoWeb3.account,
         getWalletAddress: () => window.ShidoWeb3.account,
@@ -2057,10 +2323,24 @@
         }
       });
 
-      $("btnCopyInvite").disabled = false;
-      $("p2pStatusBox").textContent = T("p2p_room_active", { code: roomCode });
-      showToast(T("p2p_joined_toast", { code: roomCode }));
+      updateP2PRoomButtons();
+      const roomLbl = formatRoomLabel(roomCode);
+      $("p2pStatusBox").textContent = T("p2p_room_active", { code: roomLbl });
+      showToast(T("p2p_joined_toast", { code: roomLbl }));
+
+      const shouldPublish =
+        modeName === "casual-p2p" &&
+        isHost &&
+        (joinOpts.forcePublish || Boolean($("p2pPublishLobby") && $("p2pPublishLobby").checked));
+      if (shouldPublish && window.ChessP2P.announceLobbyHost) {
+        await window.ChessP2P.announceLobbyHost({
+          roomCode,
+          displayName: resolvedName,
+          timeControl: timeControl || "300|0"
+        });
+      }
     } catch (err) {
+      updateP2PRoomButtons();
       showToast(`Gagal menghubungkan P2P: ${err.message}`, "err");
       $("p2pStatusBox").textContent = `Gagal P2P: ${err.message}`;
     }
@@ -3428,6 +3708,7 @@
         if (document.body.classList.contains("arena-fullscreen")) {
           document.body.classList.add("drawer-open");
         }
+        if (tab === "casual") ensureP2PLobbyStarted();
         if (tab === "tournament") renderTournaments();
         if (tab === "audit") {
           renderAutoAuditPanel();
@@ -3485,14 +3766,6 @@
         if (state.chess && !state.gameOver && state.chess.turn() === state.aiColor) {
           triggerAiMove(300);
         }
-      } else if (state.mode === "casual-local") {
-        state.flipped = chosenColor === "b";
-        state.selectedSquare = null;
-        state.legalTargets = [];
-        applyCamera(false);
-        renderAll();
-        syncFullscreenSideUI();
-        showToast(T("toast_swap_local", { side: sideText }));
       } else if (
         state.mode === "casual-p2p" &&
         !state.p2pConnected &&
@@ -3548,16 +3821,6 @@
       }
     });
 
-    // Casual subtabs
-    document.querySelectorAll(".subtab-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const sub = btn.dataset.casual;
-        document.querySelectorAll(".subtab-btn").forEach((b) => b.classList.toggle("active", b === btn));
-        $("casualLocalPanel").classList.toggle("hidden", sub !== "local");
-        $("casualP2pPanel").classList.toggle("hidden", sub !== "p2p");
-      });
-    });
-
     // Dual-language switcher (ID / EN)
     const handleLangSwitch = (lang) => {
       if (!window.ChessI18n) return;
@@ -3580,12 +3843,38 @@
       showToast(T(`toast_theme_${nextTheme}`) || T("toast_theme_classic"));
     });
 
-    // Sound toggle
+    // Sound toggle & Master Volume (1 - 10)
+    const syncSoundUI = () => {
+      const snd = window.ChessSound;
+      if (!snd) return;
+      const isMuted = Boolean(snd.muted);
+      const vol = snd.getVolume ? snd.getVolume() : 7;
+      if ($("btnSoundToggle")) {
+        $("btnSoundToggle").setAttribute("aria-pressed", String(isMuted));
+        $("btnSoundToggle").innerHTML = isMuted ? ICON_VOL_OFF : ICON_VOL_ON;
+      }
+      if ($("rangeVolume")) $("rangeVolume").value = String(vol);
+      if ($("valVolume")) $("valVolume").textContent = isMuted ? "0" : String(vol);
+      if ($("volumeControl")) $("volumeControl").classList.toggle("is-muted", isMuted);
+    };
+
+    syncSoundUI();
+
     $("btnSoundToggle").addEventListener("click", () => {
-      window.ChessSound.muted = !window.ChessSound.muted;
-      $("btnSoundToggle").setAttribute("aria-pressed", String(window.ChessSound.muted));
-      $("btnSoundToggle").innerHTML = window.ChessSound.muted ? ICON_VOL_OFF : ICON_VOL_ON;
+      window.ChessSound.setMuted(!window.ChessSound.muted);
+      syncSoundUI();
     });
+
+    if ($("rangeVolume")) {
+      $("rangeVolume").addEventListener("input", (e) => {
+        window.ChessSound.setVolume(Number(e.target.value), false);
+        syncSoundUI();
+      });
+      $("rangeVolume").addEventListener("change", (e) => {
+        window.ChessSound.setVolume(Number(e.target.value), true);
+        syncSoundUI();
+      });
+    }
 
     $("btnDismissProtocol").addEventListener("click", () => {
       $("protocolNotice").classList.add("hidden");
@@ -3625,30 +3914,20 @@
     syncRoleMarkerToggleUI();
 
     $("btnFlipBoard").addEventListener("click", () => {
-      const currentSide =
-        state.mode === "casual-local"
-          ? state.flipped
-            ? "b"
-            : "w"
-          : state.playerColor === "b"
-          ? "b"
-          : "w";
+      const currentSide = state.playerColor === "b" ? "b" : "w";
       switchPlayerSide(currentSide === "w" ? "b" : "w");
     });
 
     const performUndo = () => {
-      if (!state.chess || state.gameOver || state.mode === "tournament" || state.mode === "casual-p2p") {
+      if (!state.chess || state.gameOver || state.mode !== "ai") {
         return;
       }
-      if (state.mode === "ai") {
-        const minMoves = state.playerColor === "b" ? 2 : 1;
-        if (state.chess.history().length < minMoves) return;
-        state.aiThinking = false;
-        state.chess.undo();
-        if (state.chess.turn() === state.aiColor) state.chess.undo();
-      } else if (state.mode === "casual-local") {
-        state.chess.undo();
-      }
+      const minMoves = state.playerColor === "b" ? 2 : 1;
+      if (state.chess.history().length < minMoves) return;
+      state.aiMoveToken = (state.aiMoveToken || 0) + 1;
+      state.aiThinking = false;
+      state.chess.undo();
+      if (state.chess.turn() === state.aiColor) state.chess.undo();
       syncLastMoveFromHistory();
       renderAll();
     };
@@ -3668,7 +3947,7 @@
     });
 
     $("btnResign").addEventListener("click", () => {
-      if (state.gameOver || state.mode === "casual-local") return;
+      if (state.gameOver) return;
       if (!confirm(T("toast_confirm_resign"))) return;
       if (state.mode === "tournament" && state.serverMatchKey && state.tourneySocket?.connected) {
         state.tourneySocket.emit("match:resign", { matchKey: state.serverMatchKey });
@@ -3713,13 +3992,6 @@
       });
     };
 
-    const startLocalFromForm = () => {
-      startNewGame({
-        mode: "casual-local",
-        timeControl: $("localTimeControl").value
-      });
-    };
-
     const performRestart = () => {
       if (state.mode === "tournament") return;
       $("gameOverModal").classList.add("hidden");
@@ -3745,8 +4017,7 @@
         showToast(T("toast_rematch_started"));
         return;
       }
-      if (state.mode === "ai") startAiFromForm();
-      else startLocalFromForm();
+      startAiFromForm();
       showToast(T("toast_restart"));
     };
 
@@ -3755,29 +4026,147 @@
       startAiFromForm();
       showToast(T("toast_ai_start"));
     });
-
-    // Tab 2A: Start Local
-    $("btnStartLocal").addEventListener("click", () => {
-      startLocalFromForm();
-      showToast(T("toast_local_start"));
+    $("aiDifficulty").addEventListener("change", () => {
+      if (state.mode === "ai") {
+        state.aiDifficulty = Math.max(1, Math.min(4, Number($("aiDifficulty").value) || 2));
+        renderPlayerBars();
+      }
     });
 
-    // Tab 2B: P2P
+    // Tab 2: Online P2P (Slots 1-5 + Multi-Group Lobby + Custom Invite Code)
+    document.querySelectorAll(".room-slot-btn[data-slot]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if ($("p2pRoomInput") && !$("p2pRoomInput").disabled) {
+          const slot = btn.dataset.slot;
+          $("p2pRoomInput").value = formatRoomLabel(slot).replace(/^Room\s+/i, "");
+          syncSlotButtonsUI();
+        }
+      });
+    });
+
+    if ($("p2pRoomInput")) {
+      $("p2pRoomInput").addEventListener("input", () => syncSlotButtonsUI());
+    }
+
     $("btnGenRoom").addEventListener("click", () => {
       $("p2pRoomInput").value = generateRoomCode();
+      syncSlotButtonsUI();
     });
 
     $("btnHostP2p").addEventListener("click", () => {
-      let code = $("p2pRoomInput").value.trim();
+      const rooms =
+        window.ChessP2P && typeof window.ChessP2P.getLobbyRooms === "function"
+          ? window.ChessP2P.getLobbyRooms()
+          : [];
+      let code = normalizeRoomInput($("p2pRoomInput").value);
       if (!code) {
-        code = generateRoomCode();
-        $("p2pRoomInput").value = code;
+        code = pickNextFreeNumberedRoom(rooms);
+        const m = /^room-(\d+)$/i.exec(code);
+        $("p2pRoomInput").value = m ? m[1] : code;
+      }
+      const existing = rooms.find(
+        (r) => String(r.roomCode || "").toLowerCase() === code.toLowerCase() && !r.isSelf
+      );
+      if (existing) {
+        if ((existing.playerCount || 1) >= 2) {
+          showToast(T("toast_p2p_room_full"), "warn");
+          return;
+        }
+        joinP2PRoom(existing.roomCode, "casual-p2p", false, existing.timeControl);
+        return;
       }
       joinP2PRoom(code, "casual-p2p", true, $("p2pTimeControl").value);
     });
 
+    if ($("btnLeaveP2p")) {
+      $("btnLeaveP2p").addEventListener("click", () => {
+        leaveP2PRoom(false);
+      });
+    }
+
+    if ($("btnFindLobbyMatch")) {
+      $("btnFindLobbyMatch").addEventListener("click", async () => {
+        await ensureP2PLobbyStarted();
+        const rooms = window.ChessP2P.getLobbyRooms();
+        const open = rooms.filter((r) => !r.isSelf && (r.playerCount || 1) < 2);
+        if (open.length > 0) {
+          const target = open[0];
+          if ($("p2pRoomInput")) {
+            $("p2pRoomInput").value = formatRoomLabel(target.roomCode).replace(/^Room\s+/i, "");
+          }
+          showToast(T("toast_lobby_matched"));
+          joinP2PRoom(target.roomCode, "casual-p2p", false, target.timeControl);
+          return;
+        }
+        let code =
+          window.ChessP2P.roomCode && state.mode === "casual-p2p"
+            ? window.ChessP2P.roomCode
+            : normalizeRoomInput($("p2pRoomInput") ? $("p2pRoomInput").value : "");
+        const takenFull = rooms.find(
+          (r) =>
+            code &&
+            String(r.roomCode || "").toLowerCase() === code.toLowerCase() &&
+            !r.isSelf
+        );
+        if (!code || takenFull) {
+          code = pickNextFreeNumberedRoom(rooms);
+          if ($("p2pRoomInput")) {
+            const m = /^room-(\d+)$/i.exec(code);
+            $("p2pRoomInput").value = m ? m[1] : code;
+          }
+        }
+        if ($("p2pPublishLobby")) $("p2pPublishLobby").checked = true;
+        if (window.ChessP2P.roomCode === code && state.mode === "casual-p2p" && !state.p2pConnected) {
+          const prof = getActiveWalletProfile();
+          const name =
+            (prof && prof.name) ||
+            sanitizeText($("p2pDisplayName")?.value, 24) ||
+            T("player_default");
+          await window.ChessP2P.announceLobbyHost({
+            roomCode: code,
+            displayName: name,
+            playerCount: 1,
+            timeControl: $("p2pTimeControl").value
+          });
+          showToast(T("toast_lobby_waiting", { room: formatRoomLabel(code) }));
+          return;
+        }
+        await joinP2PRoom(code, "casual-p2p", true, $("p2pTimeControl").value, {
+          forcePublish: true
+        });
+        showToast(T("toast_lobby_waiting", { room: formatRoomLabel(code) }));
+      });
+    }
+
+    if ($("btnRefreshLobby")) {
+      $("btnRefreshLobby").addEventListener("click", async () => {
+        await ensureP2PLobbyStarted();
+        renderP2PLobby();
+      });
+    }
+
+    if ($("p2pPublishLobby")) {
+      $("p2pPublishLobby").addEventListener("change", async (e) => {
+        if (state.mode !== "casual-p2p" || !window.ChessP2P.roomCode || state.p2pConnected) return;
+        if (e.target.checked) {
+          const prof = getActiveWalletProfile();
+          const name =
+            (prof && prof.name) ||
+            sanitizeText($("p2pDisplayName")?.value, 24) ||
+            T("player_default");
+          await window.ChessP2P.announceLobbyHost({
+            roomCode: window.ChessP2P.roomCode,
+            displayName: name,
+            timeControl: state.timeControlStr || $("p2pTimeControl").value
+          });
+        } else {
+          window.ChessP2P.stopLobbyAnnounce();
+        }
+      });
+    }
+
     $("btnCopyInvite").addEventListener("click", async () => {
-      const code = window.ChessP2P.roomCode || $("p2pRoomInput").value.trim();
+      const code = window.ChessP2P.roomCode || normalizeRoomInput($("p2pRoomInput").value);
       if (!code) return;
       const url = new URL(window.location.href);
       url.searchParams.set("mode", "casual");
@@ -3791,21 +4180,82 @@
     });
 
     const sendChatMessage = (text) => {
+      const clean = sanitizeText(text, 200);
+      if (!clean) return;
       const activeProf = getActiveWalletProfile();
       const sender =
         (activeProf && activeProf.name) ||
-        $("p2pDisplayName").value.trim() ||
+        sanitizeText($("p2pDisplayName")?.value, 24) ||
         T("you");
-      appendChatLine(sender, text);
-      window.ChessP2P.sendChat({ sender, text });
+      appendChatLine({ isSelf: true, sender, text: clean });
+      if (state.p2pConnected) {
+        window.ChessP2P.sendChat({ sender, text: clean });
+      } else {
+        showToast(T("toast_chat_need_peer"), "warn");
+      }
     };
 
-    document.querySelectorAll(".emote-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const key = btn.dataset.emoteKey;
-        sendChatMessage(key ? T(key) : btn.dataset.emote);
+    const setPwPickerOpen = (open) => {
+      const picker = $("pwEmotePicker");
+      const toggleBtn = $("btnTogglePwEmotes");
+      if (!picker || !toggleBtn) return;
+      picker.classList.toggle("hidden", !open);
+      toggleBtn.setAttribute("aria-expanded", String(open));
+    };
+
+    if (window.ChessPwEmotes) {
+      window.ChessPwEmotes.ensureSharedDefs();
+      const togglePrev = $("pwTogglePreview");
+      if (togglePrev) {
+        const ico = window.ChessPwEmotes.createEmoteElement("02", { size: "xs", decorative: true });
+        if (ico) togglePrev.appendChild(ico);
+      }
+
+      const quickWrap = $("pwQuickEmotes");
+      if (quickWrap) {
+        quickWrap.textContent = "";
+        window.ChessPwEmotes.QUICK_CODES.forEach((code) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "emote-quick-btn";
+          btn.dataset.pwCode = code;
+          const lbl = window.ChessPwEmotes.getLabel(code);
+          btn.title = lbl;
+          btn.setAttribute("aria-label", lbl);
+          const em = window.ChessPwEmotes.createEmoteElement(code, { size: "quick", decorative: true });
+          if (em) btn.appendChild(em);
+          btn.addEventListener("click", () => sendChatMessage(`[pw:${code}]`));
+          quickWrap.appendChild(btn);
+        });
+      }
+
+      const gridEl = $("pwEmoteGrid");
+      if (gridEl) {
+        window.ChessPwEmotes.buildPickerGrid(gridEl, (code) => {
+          const input = $("p2pChatInput");
+          const token = `[pw:${code}]`;
+          if (input && input.value.trim().length > 0) {
+            const sep = input.value.endsWith(" ") ? "" : " ";
+            input.value = `${input.value}${sep}${token} `.slice(0, 180);
+            input.focus();
+            return;
+          }
+          sendChatMessage(token);
+          setPwPickerOpen(false);
+        });
+      }
+    }
+
+    if ($("btnTogglePwEmotes")) {
+      $("btnTogglePwEmotes").addEventListener("click", () => {
+        const picker = $("pwEmotePicker");
+        if (!picker) return;
+        setPwPickerOpen(picker.classList.contains("hidden"));
       });
-    });
+    }
+    if ($("btnClosePwPicker")) {
+      $("btnClosePwPicker").addEventListener("click", () => setPwPickerOpen(false));
+    }
 
     $("p2pChatForm").addEventListener("submit", (e) => {
       e.preventDefault();
@@ -3814,6 +4264,7 @@
       if (!text) return;
       sendChatMessage(text);
       input.value = "";
+      setPwPickerOpen(false);
     });
 
     // Tab 3: User-Friendly Tournament Lobby Controls
@@ -4327,10 +4778,10 @@
     const params = new URLSearchParams(window.location.search);
     const inviteRoom = params.get("room");
     if (inviteRoom) {
+      const normalizedInvite = normalizeRoomInput(inviteRoom) || inviteRoom;
       document.querySelector('[data-tab="casual"]').click();
-      document.querySelector('[data-casual="p2p"]').click();
-      $("p2pRoomInput").value = inviteRoom;
-      joinP2PRoom(inviteRoom, "casual-p2p", false, "300|0");
+      $("p2pRoomInput").value = formatRoomLabel(normalizedInvite).replace(/^Room\s+/i, "");
+      joinP2PRoom(normalizedInvite, "casual-p2p", false, "300|0");
     } else {
       startNewGame({
         mode: "ai",
