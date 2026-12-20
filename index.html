@@ -8,7 +8,7 @@
   <title>MySatpam Chess — 3D Chess Arena &amp; Shido Network</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2311141c'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-size='38' fill='%23f8fafc'%3E%E2%99%9E%3C/text%3E%3C/svg%3E" />
   <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
-  <link rel="stylesheet" href="styles.css?v=3d52" />
+  <link rel="stylesheet" href="styles.css?v=3d56" />
 </head>
 <body>
   <!-- Top Header -->
@@ -57,9 +57,15 @@
         <button id="btnLangId" class="lang-btn active" data-lang="id" type="button" title="Bahasa Indonesia">ID</button>
         <button id="btnLangEn" class="lang-btn" data-lang="en" type="button" title="English">EN</button>
       </div>
-      <button id="btnSoundToggle" class="icon-btn" type="button" title="Aktifkan/Matikan Suara" data-i18n-title="sound_title" aria-label="Suara" data-i18n-aria="aria_sound" aria-pressed="false">
-        <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
-      </button>
+      <div id="volumeControl" class="volume-control">
+        <button id="btnSoundToggle" class="icon-btn" type="button" title="Aktifkan/Matikan Suara" data-i18n-title="sound_title" aria-label="Suara" data-i18n-aria="aria_sound" aria-pressed="false">
+          <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+        </button>
+        <div class="volume-slider-wrap" title="Volume Suara (1-10)" data-i18n-title="volume_title">
+          <input id="rangeVolume" type="range" min="1" max="10" step="1" value="7" aria-label="Volume Suara (1-10)" data-i18n-aria="aria_volume" />
+          <span id="valVolume" class="volume-badge">7</span>
+        </div>
+      </div>
       <button id="btnFullscreen" class="icon-btn" type="button" title="Mode Layar Penuh" data-i18n-title="fullscreen_title" aria-label="Layar Penuh" data-i18n-aria="aria_fullscreen">
         <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
       </button>
@@ -72,7 +78,7 @@
 
   <!-- Protocol Warning Banner (when opened via file://) -->
   <div id="protocolNotice" class="protocol-notice hidden">
-    <span data-i18n-html="protocol_notice_html">Dibuka lewat <code>file://</code> — mode AI &amp; Lokal aktif, tetapi MetaMask &amp; WebRTC membutuhkan server lokal (jalankan <code>jalankan-server.bat</code> → <code>http://localhost:8787</code>).</span>
+    <span data-i18n-html="protocol_notice_html">Dibuka lewat <code>file://</code> — mode Komputer (AI) aktif, tetapi MetaMask &amp; WebRTC membutuhkan server lokal (jalankan <code>jalankan-server.bat</code> → <code>http://localhost:8787</code>).</span>
     <button id="btnDismissProtocol" class="btn-mini" type="button" data-i18n="btn_close">Tutup</button>
   </div>
 
@@ -246,7 +252,7 @@
             <h2 data-i18n="ai_title">Lawan Komputer</h2>
             <span class="tag tag-neutral" data-i18n="status_offline">Offline</span>
           </div>
-          <p class="muted" data-i18n="ai_desc">Latihan cepat melawan engine Alpha-Beta langsung di browser.</p>
+          <p class="muted" data-i18n="ai_desc">Lawan engine Stockfish &amp; Alpha-Beta adaptif (Mudah hingga Ekstrem).</p>
 
           <div class="form-grid">
             <div class="form-row-2">
@@ -256,6 +262,7 @@
                   <option value="1" data-i18n="diff_1">Mudah</option>
                   <option value="2" selected data-i18n="diff_2">Menengah</option>
                   <option value="3" data-i18n="diff_3">Sulit</option>
+                  <option value="4" data-i18n="diff_4">Ekstrem</option>
                 </select>
               </label>
               <label class="field">
@@ -282,42 +289,16 @@
         </div>
       </div>
 
-      <!-- TAB 2: VS MANUSIA (KASUAL) -->
+      <!-- TAB 2: VS MANUSIA (ONLINE P2P) -->
       <div class="panel-tab hidden" id="tab-casual">
         <div class="card">
           <div class="card-header">
             <h2 data-i18n="casual_title">Lawan Manusia</h2>
-            <span class="tag tag-neutral" data-i18n="casual_tag">Kasual</span>
+            <span class="tag tag-p2p" data-i18n="casual_p2p_tag">Online P2P</span>
           </div>
 
-          <div class="subtabs">
-            <button class="subtab-btn active" data-casual="local" type="button" data-i18n="subtab_local">1 Perangkat</button>
-            <button class="subtab-btn" data-casual="p2p" type="button" data-i18n="subtab_p2p">Online P2P</button>
-          </div>
-
-          <!-- Sub-panel Local Pass & Play -->
-          <div id="casualLocalPanel">
-            <p class="muted" data-i18n="local_desc">Main berdua bergantian di satu layar.</p>
-            <div class="form-grid">
-              <label class="field">
-                <span data-i18n="lbl_time_control">Kontrol Waktu</span>
-                <select id="localTimeControl">
-                  <option value="0|0" selected data-i18n="tc_none">Tanpa Jam</option>
-                  <option value="180|2">Blitz 3+2</option>
-                  <option value="300|3">Blitz 5+3</option>
-                  <option value="600|0">Rapid 10+0</option>
-                </select>
-              </label>
-              <label class="checkbox-field">
-                <input type="checkbox" id="localAutoFlip" checked />
-                <span data-i18n="local_auto_flip">Putar papan otomatis setiap giliran</span>
-              </label>
-            </div>
-            <button id="btnStartLocal" class="btn btn-primary btn-full" type="button" data-i18n="btn_start_local">Mulai Pass &amp; Play</button>
-          </div>
-
-          <!-- Sub-panel Online P2P (Trystero) -->
-          <div id="casualP2pPanel" class="hidden">
+          <!-- Online P2P (Trystero) -->
+          <div id="casualP2pPanel">
             <p class="muted" data-i18n="p2p_desc">Koneksi langsung browser-ke-browser (WebRTC P2P tanpa server).</p>
             <div class="form-grid">
               <div class="form-row-2" id="p2pHostRow">
@@ -335,36 +316,93 @@
                   </select>
                 </label>
               </div>
-              <label class="field">
-                <span data-i18n="lbl_room_code">Kode Room</span>
-                <div class="inline-input">
-                  <input type="text" id="p2pRoomInput" placeholder="Masukkan atau acak kode" data-i18n-placeholder="ph_room_code" maxlength="24" />
+              <div class="field">
+                <span data-i18n="lbl_room_code">Room (1–5) / Kode Undangan</span>
+                <div class="room-slots-bar" id="p2pSlotBar" role="group" aria-label="Pilih Nomor Room P2P" data-i18n-aria="aria_room_slots">
+                  <button class="room-slot-btn" data-slot="room-1" type="button"><span>1</span><small class="slot-cap"></small></button>
+                  <button class="room-slot-btn" data-slot="room-2" type="button"><span>2</span><small class="slot-cap"></small></button>
+                  <button class="room-slot-btn" data-slot="room-3" type="button"><span>3</span><small class="slot-cap"></small></button>
+                  <button class="room-slot-btn" data-slot="room-4" type="button"><span>4</span><small class="slot-cap"></small></button>
+                  <button class="room-slot-btn" data-slot="room-5" type="button"><span>5</span><small class="slot-cap"></small></button>
+                </div>
+                <div class="inline-input room-code-row">
+                  <input type="text" id="p2pRoomInput" placeholder="Kosong = Room otomatis (1-5) / kode undangan" data-i18n-placeholder="ph_room_code" maxlength="24" />
                   <button id="btnGenRoom" class="btn btn-secondary" type="button" data-i18n="btn_gen_room">Acak</button>
                 </div>
-              </label>
+              </div>
             </div>
+
+            <label class="checkbox-field p2p-lobby-opt">
+              <input type="checkbox" id="p2pPublishLobby" checked />
+              <span data-i18n="lbl_publish_lobby">Tampilkan room saya di grup cari lawan</span>
+            </label>
 
             <div class="btn-row">
               <button id="btnHostP2p" class="btn btn-primary" type="button" data-i18n="btn_enter_room">Masuk Room</button>
-              <button id="btnCopyInvite" class="btn btn-secondary" type="button" disabled data-i18n="btn_copy_invite">Salin Link Undangan</button>
+              <button id="btnLeaveP2p" class="btn btn-danger hidden" type="button" data-i18n="btn_leave_room">Keluar Room</button>
+              <button id="btnFindLobbyMatch" class="btn btn-secondary" type="button" data-i18n="btn_find_match">Cari Lawan</button>
+            </div>
+            <div class="btn-row p2p-invite-row">
+              <button id="btnCopyInvite" class="btn btn-secondary btn-full" type="button" disabled data-i18n="btn_copy_invite">Salin Link Undangan</button>
             </div>
 
             <div class="p2p-status-box" id="p2pStatusBox" data-i18n="p2p_not_connected">
               Belum terhubung ke room.
             </div>
 
-            <!-- Casual P2P Chat & Quick Emotes -->
-            <div id="p2pChatBox" class="chat-box hidden">
-              <div class="chat-log" id="p2pChatLog"></div>
-              <div class="emote-row">
-                <button class="emote-btn" data-emote-key="emote_hi_msg" data-emote="Halo!" type="button" data-i18n="emote_hi">Halo</button>
-                <button class="emote-btn" data-emote-key="emote_nice_msg" data-emote="Langkah bagus!" type="button" data-i18n="emote_nice">Nice</button>
-                <button class="emote-btn" data-emote-key="emote_hmm_msg" data-emote="Hmm..." type="button" data-i18n="emote_hmm">Hmm</button>
-                <button class="emote-btn" data-emote-key="emote_gg_msg" data-emote="Good game!" type="button" data-i18n="emote_gg">GG</button>
+            <!-- Public Matchmaking Waiting Group -->
+            <div id="p2pLobbyBox" class="p2p-lobby-box">
+              <div class="p2p-lobby-head">
+                <span class="p2p-lobby-title">
+                  <span class="lobby-live-dot" aria-hidden="true"></span>
+                  <span data-i18n="lobby_title">Grup P2P (1–2 Pemain)</span>
+                  <span id="p2pLobbyCount" class="lobby-count-pill">0</span>
+                </span>
+                <button id="btnRefreshLobby" class="lobby-refresh-btn" type="button" data-i18n="btn_reload">Muat Ulang</button>
               </div>
-              <form id="p2pChatForm" class="inline-input">
-                <input type="text" id="p2pChatInput" placeholder="Tulis pesan..." data-i18n-placeholder="ph_chat" maxlength="120" />
-                <button class="btn btn-secondary" type="submit" data-i18n="btn_send">Kirim</button>
+              <div id="p2pLobbyList" class="p2p-lobby-list">
+                <div class="lobby-empty" data-i18n="lobby_empty">Belum ada grup aktif. Klik &quot;Masuk Room&quot; atau &quot;Cari Lawan&quot;!</div>
+              </div>
+            </div>
+
+            <!-- Online P2P Rich Chat & Animated Perfect World Emoticons -->
+            <div id="p2pChatBox" class="chat-box">
+              <div class="chat-head">
+                <div class="chat-head-left">
+                  <span class="chat-title" data-i18n="chat_header">Obrolan P2P</span>
+                  <span id="p2pChatConnPill" class="chat-conn-pill" data-i18n="chat_waiting_pill">Belum Terhubung</span>
+                </div>
+                <div class="chat-legend" aria-hidden="true">
+                  <span class="chat-legend-item"><span class="chat-dot is-self"></span><span data-i18n="you">Anda</span></span>
+                  <span class="chat-legend-item"><span class="chat-dot is-opp"></span><span data-i18n="opponent_default">Lawan</span></span>
+                </div>
+              </div>
+
+              <div class="chat-log" id="p2pChatLog">
+                <div class="chat-empty" id="p2pChatEmpty" data-i18n="chat_empty_note">Masuk room &amp; hubungkan lawan untuk mulai mengobrol.</div>
+              </div>
+
+              <div id="pwEmotePicker" class="pw-emote-picker hidden" role="dialog" aria-label="Perfect World Emoticons">
+                <div class="pw-picker-head">
+                  <span class="pw-picker-title" data-i18n="pw_emotes_title">Emoticons</span>
+                  <button id="btnClosePwPicker" class="pw-picker-close" type="button" aria-label="Tutup">×</button>
+                </div>
+                <div id="pwEmoteGrid" class="pw-emote-grid"></div>
+              </div>
+
+              <div class="emote-bar">
+                <div class="emote-quick-list" id="pwQuickEmotes"></div>
+                <button id="btnTogglePwEmotes" class="emote-picker-toggle" type="button" aria-expanded="false" title="Buka semua 50 emoticon animasi" data-i18n-title="pw_emotes_open_title">
+                  <span id="pwTogglePreview" class="pw-toggle-preview"></span>
+                  <span data-i18n="btn_emoticons">Emoticon</span>
+                </button>
+              </div>
+
+              <form id="p2pChatForm" class="chat-composer">
+                <input type="text" id="p2pChatInput" placeholder="Tulis pesan..." data-i18n-placeholder="ph_chat" maxlength="180" autocomplete="off" />
+                <button class="chat-send-btn" type="submit" title="Kirim" data-i18n-title="btn_send" aria-label="Kirim" data-i18n-aria="btn_send">
+                  <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+                </button>
               </form>
             </div>
           </div>
@@ -729,16 +767,17 @@
   <script type="module" src="js/libs-loader.js?v=3d52"></script>
 
   <!-- Local Classic Scripts (compatible with both HTTP & file://) -->
-  <script defer src="js/i18n.js?v=3d52"></script>
+  <script defer src="js/i18n.js?v=3d56"></script>
+  <script defer src="js/pw-emotes.js?v=3d53"></script>
   <script defer src="js/pieces.js?v=3d50"></script>
   <script defer src="js/pieces-3d.js?v=3d16"></script>
-  <script defer src="js/sound.js?v=3d16"></script>
+  <script defer src="js/sound.js?v=3d55"></script>
   <script defer src="js/animations.js?v=3d36"></script>
-  <script defer src="js/ai-engine.js?v=3d52"></script>
+  <script defer src="js/ai-engine.js?v=3d54"></script>
   <script defer src="js/anticheat.js?v=3d52"></script>
-  <script defer src="js/p2p.js?v=3d52"></script>
+  <script defer src="js/p2p.js?v=3d56"></script>
   <script defer src="js/shido-web3.js?v=3d52"></script>
   <script defer src="js/board-3d.js?v=3d52"></script>
-  <script defer src="js/app.js?v=3d52"></script>
+  <script defer src="js/app.js?v=3d56"></script>
 </body>
 </html>
