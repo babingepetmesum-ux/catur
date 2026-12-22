@@ -4,14 +4,14 @@
     chainId: 9008,
     chainIdHex: "0x2330",
     name: "Shido Network",
-    rpcUrls: ["https://evm.shidoscan.net"],
+    rpcUrls: ["https://evm.shidoscan.net", "https://evm.mavnode.io"],
     symbol: "SHIDO",
     decimals: 18,
     explorer: "https://shidoscan.com"
   };
 
   // Canonical ShidoChessTournamentV2 deployed on Shido Mainnet (9008)
-  const CONTRACT_V2_ADDRESS = "0x62873cF52101c3C3B378c31beBa5540C48795cEb";
+  const CONTRACT_V2_ADDRESS = "0x4Ec8984942d0D3e3676BA3F75B491a221D686963";
 
   const STORAGE_AUTOCONNECT_KEY = "mysatpam_wallet_autoconnect_v1";
   const STORAGE_WATCH_ADDR_KEY = "mysatpam_watch_wallet_v1";
@@ -75,6 +75,7 @@
       this.isWatchOnly = false;
       this.onWalletChanged = null;
       this._readProvider = null;
+      this._readProviders = new Map();
       this._manualDisconnected = false;
       this._activeEthereum = null;
       this._needsPermissionPrompt = false;
@@ -132,16 +133,46 @@
       return Number(this.currentChainId) === SHIDO_MAINNET.chainId;
     }
 
-    _getReadProvider() {
+    _getPublicProvider(rpcUrl = SHIDO_MAINNET.rpcUrls[0]) {
       const ethers = window.ShidoLibs && window.ShidoLibs.ethers;
+      if (!this._readProviders.has(rpcUrl)) {
+        const staticNet = ethers.Network.from(SHIDO_MAINNET.chainId);
+        this._readProviders.set(
+          rpcUrl,
+          new ethers.JsonRpcProvider(rpcUrl, staticNet, { staticNetwork: staticNet })
+        );
+      }
+      return this._readProviders.get(rpcUrl);
+    }
+
+    _getReadProvider() {
       if (this.provider && this.isRightChain()) return this.provider;
       if (!this._readProvider) {
-        const staticNet = ethers.Network.from(SHIDO_MAINNET.chainId);
-        this._readProvider = new ethers.JsonRpcProvider(SHIDO_MAINNET.rpcUrls[0], staticNet, {
-          staticNetwork: staticNet
-        });
+        this._readProvider = this._getPublicProvider(SHIDO_MAINNET.rpcUrls[0]);
       }
       return this._readProvider;
+    }
+
+    async _withReadContractFallback(fn) {
+      const ethers = window.ShidoLibs && window.ShidoLibs.ethers;
+      if (!ethers) throw new Error("ethers.js belum siap.");
+      const providers = [];
+      if (this.provider && this.isRightChain()) providers.push(this.provider);
+      SHIDO_MAINNET.rpcUrls.forEach((url) => {
+        const p = this._getPublicProvider(url);
+        if (!providers.includes(p)) providers.push(p);
+      });
+
+      let lastErr = null;
+      for (const prov of providers) {
+        try {
+          const contract = new ethers.Contract(CONTRACT_V2_ADDRESS, CONTRACT_V2_ABI, prov);
+          return await fn(contract, prov);
+        } catch (err) {
+          lastErr = err;
+        }
+      }
+      throw lastErr || new Error("Gagal terhubung ke Shido Mainnet RPC.");
     }
 
     _getInjectedProviders() {
@@ -342,13 +373,20 @@
         this.lastBalanceWei = 0n;
         return 0n;
       }
-      try {
-        const wei = await this._getReadProvider().getBalance(this.account);
-        this.lastBalanceWei = wei;
-        return wei;
-      } catch (_) {
-        return 0n;
+      const providers = [];
+      if (this.provider && this.isRightChain()) providers.push(this.provider);
+      SHIDO_MAINNET.rpcUrls.forEach((u) => {
+        const p = this._getPublicProvider(u);
+        if (!providers.includes(p)) providers.push(p);
+      });
+      for (const prov of providers) {
+        try {
+          const wei = await prov.getBalance(this.account);
+          this.lastBalanceWei = wei;
+          return wei;
+        } catch (_) {}
       }
+      return 0n;
     }
 
     async checkShidoBalance({ requiredShido = "0", minGasShido = "0.005" } = {}) {
@@ -561,126 +599,126 @@
       }
 
       const task = (async () => {
-        const contract = this._getContract(false);
-
-        // Prefer cached server endpoint when configured (prevents N*176 RPC fanout under high traffic)
-        if (this.tournamentServerUrl) {
-          try {
-            const srvRes = await fetch(`${this.tournamentServerUrl}/api/tournaments`);
-            if (srvRes.ok) {
-              const payload = await srvRes.json();
-              const baseList = Array.isArray(payload && payload.tournaments) ? payload.tournaments : null;
-              if (baseList) {
-                const ids = baseList.map((item) => item.id);
-                const viewerFlags = viewer ? await this._fetchViewerFlags(contract, ethers, ids, viewer) : new Map();
-                const merged = baseList.map((item) => {
-                  const vf = viewerFlags.get(item.id);
-                  return {
-                    ...item,
-                    myHasDisputed: vf ? vf.myHasDisputed : false,
-                    myPendingBondRefund: vf ? vf.myPendingBondRefund : "0",
-                    myRefunded: vf ? vf.myRefunded : false,
-                    mySponsorContribution: vf ? vf.mySponsorContribution : "0"
-                  };
-                });
-                this._tourneyListCache = merged;
-                this._tourneyListCacheKey = cacheKey;
-                this._tourneyListCacheAt = Date.now();
-                return merged;
+        return this._withReadContractFallback(async (contract) => {
+          // Prefer cached server endpoint when configured (prevents N*176 RPC fanout under high traffic)
+          if (this.tournamentServerUrl) {
+            try {
+              const srvRes = await fetch(`${this.tournamentServerUrl}/api/tournaments`);
+              if (srvRes.ok) {
+                const payload = await srvRes.json();
+                const baseList = Array.isArray(payload && payload.tournaments) ? payload.tournaments : null;
+                if (baseList) {
+                  const ids = baseList.map((item) => item.id);
+                  const viewerFlags = viewer ? await this._fetchViewerFlags(contract, ethers, ids, viewer) : new Map();
+                  const merged = baseList.map((item) => {
+                    const vf = viewerFlags.get(item.id);
+                    return {
+                      ...item,
+                      myHasDisputed: vf ? vf.myHasDisputed : false,
+                      myPendingBondRefund: vf ? vf.myPendingBondRefund : "0",
+                      myRefunded: vf ? vf.myRefunded : false,
+                      mySponsorContribution: vf ? vf.mySponsorContribution : "0"
+                    };
+                  });
+                  this._tourneyListCache = merged;
+                  this._tourneyListCacheKey = cacheKey;
+                  this._tourneyListCacheAt = Date.now();
+                  return merged;
+                }
               }
-            }
-          } catch (_) {}
-        }
+            } catch (_) {}
+          }
 
-        const count = Number(await contract.tournamentCount());
-        const start = Math.max(1, count - 15);
-        const ids = [];
-        for (let i = count; i >= start; i--) ids.push(i);
+          const count = Number(await contract.tournamentCount());
+          const start = Math.max(1, count - 15);
+          const ids = [];
+          for (let i = count; i >= start; i--) ids.push(i);
 
-        // Batch 4 tournaments per chunk so public Shido RPC never receives a 176-call burst
-        const results = [];
-        const CHUNK = 4;
-        for (let i = 0; i < ids.length; i += CHUNK) {
-          const slice = ids.slice(i, i + CHUNK);
-          const part = await Promise.all(
-            slice.map(async (id) => {
-              const calls = [
-                contract.tournaments(id),
-                contract.tournamentStates(id),
-                contract.tournamentExtras(id),
-                contract.getTournamentPlayers(id),
-                contract.getRequiredDisputeBond(id),
-                contract.tournamentFormats(id),
-                contract.tournamentTimeControls(id)
-              ];
-              if (viewer) {
-                calls.push(
-                  contract.hasDisputed(id, viewer),
-                  contract.pendingBondRefunds(id, viewer),
-                  contract.refunded(id, viewer),
-                  contract.sponsorContributions(id, viewer)
-                );
-              }
+          // Batch 4 tournaments per chunk so public Shido RPC never receives a 176-call burst
+          const results = [];
+          const CHUNK = 4;
+          for (let i = 0; i < ids.length; i += CHUNK) {
+            const slice = ids.slice(i, i + CHUNK);
+            const part = await Promise.all(
+              slice.map(async (id) => {
+                const calls = [
+                  contract.tournaments(id),
+                  contract.tournamentStates(id),
+                  contract.tournamentExtras(id),
+                  contract.getTournamentPlayers(id),
+                  contract.getRequiredDisputeBond(id),
+                  contract.tournamentFormats(id),
+                  contract.tournamentTimeControls(id)
+                ];
+                if (viewer) {
+                  calls.push(
+                    contract.hasDisputed(id, viewer),
+                    contract.pendingBondRefunds(id, viewer),
+                    contract.refunded(id, viewer),
+                    contract.sponsorContributions(id, viewer)
+                  );
+                }
 
-              const [
-                t,
-                st,
-                ex,
-                players,
-                reqBondWei,
-                rawFormat,
-                rawTimeControl,
-                myHasDisputed,
-                myPendingBondWei,
-                myRefunded,
-                mySponsorWei
-              ] = await Promise.all(calls);
+                const [
+                  t,
+                  st,
+                  ex,
+                  players,
+                  reqBondWei,
+                  rawFormat,
+                  rawTimeControl,
+                  myHasDisputed,
+                  myPendingBondWei,
+                  myRefunded,
+                  mySponsorWei
+                ] = await Promise.all(calls);
 
-              return {
-                id: Number(t.id),
-                title: t.title,
-                entryFee: ethers.formatEther(t.entryFee),
-                prizePool: ethers.formatEther(t.prizePool),
-                maxPlayers: Number(t.maxPlayers),
-                winnerCount: Number(t.winnerCount),
-                format: Number(rawFormat || 0),
-                timeControl: String(rawTimeControl || "180|2"),
-                auditWindowSeconds: Number(t.auditWindowSeconds),
-                createdAt: Number(st.createdAt),
-                finishedAt: Number(st.finishedAt),
-                status: Number(st.status),
-                creator: t.creator,
-                arbiter: t.arbiter,
-                players: Array.from(players),
-                firstPlace: st.firstPlace === ethers.ZeroAddress ? null : st.firstPlace,
-                secondPlace: st.secondPlace === ethers.ZeroAddress ? null : st.secondPlace,
-                firstClaimed: Boolean(st.firstClaimed),
-                secondClaimed: Boolean(st.secondClaimed),
-                disputed: Boolean(st.disputed),
-                isDraw: Boolean(st.isDraw),
-                sponsorPool: ethers.formatEther(ex.sponsorPool),
-                activatedAt: Number(ex.activatedAt),
-                disputedAt: Number(ex.disputedAt),
-                disputeReporter: ex.disputeReporter === ethers.ZeroAddress ? null : ex.disputeReporter,
-                disputeBondHeld: ethers.formatEther(ex.disputeBondHeld),
-                mySponsorContribution: mySponsorWei ? ethers.formatEther(mySponsorWei) : "0",
-                settledMatchCount: Number(ex.settledMatchCount),
-                requiredDisputeBond: ethers.formatEther(reqBondWei),
-                myHasDisputed: Boolean(myHasDisputed),
-                myPendingBondRefund: myPendingBondWei ? ethers.formatEther(myPendingBondWei) : "0",
-                myRefunded: Boolean(myRefunded),
-                isV2: true,
-                roomCode: `shido-t${Number(t.id)}-m1`
-              };
-            })
-          );
-          results.push(...part);
-        }
+                return {
+                  id: Number(t.id),
+                  title: t.title,
+                  entryFee: ethers.formatEther(t.entryFee),
+                  prizePool: ethers.formatEther(t.prizePool),
+                  maxPlayers: Number(t.maxPlayers),
+                  winnerCount: Number(t.winnerCount),
+                  format: Number(rawFormat || 0),
+                  timeControl: String(rawTimeControl || "180|2"),
+                  auditWindowSeconds: Number(t.auditWindowSeconds),
+                  createdAt: Number(st.createdAt),
+                  finishedAt: Number(st.finishedAt),
+                  status: Number(st.status),
+                  creator: t.creator,
+                  arbiter: t.arbiter,
+                  players: Array.from(players),
+                  firstPlace: st.firstPlace === ethers.ZeroAddress ? null : st.firstPlace,
+                  secondPlace: st.secondPlace === ethers.ZeroAddress ? null : st.secondPlace,
+                  firstClaimed: Boolean(st.firstClaimed),
+                  secondClaimed: Boolean(st.secondClaimed),
+                  disputed: Boolean(st.disputed),
+                  isDraw: Boolean(st.isDraw),
+                  sponsorPool: ethers.formatEther(ex.sponsorPool),
+                  activatedAt: Number(ex.activatedAt),
+                  disputedAt: Number(ex.disputedAt),
+                  disputeReporter: ex.disputeReporter === ethers.ZeroAddress ? null : ex.disputeReporter,
+                  disputeBondHeld: ethers.formatEther(ex.disputeBondHeld),
+                  mySponsorContribution: mySponsorWei ? ethers.formatEther(mySponsorWei) : "0",
+                  settledMatchCount: Number(ex.settledMatchCount),
+                  requiredDisputeBond: ethers.formatEther(reqBondWei),
+                  myHasDisputed: Boolean(myHasDisputed),
+                  myPendingBondRefund: myPendingBondWei ? ethers.formatEther(myPendingBondWei) : "0",
+                  myRefunded: Boolean(myRefunded),
+                  isV2: true,
+                  roomCode: `shido-t${Number(t.id)}-m1`
+                };
+              })
+            );
+            results.push(...part);
+          }
 
-        this._tourneyListCache = results;
-        this._tourneyListCacheKey = cacheKey;
-        this._tourneyListCacheAt = Date.now();
-        return results;
+          this._tourneyListCache = results;
+          this._tourneyListCacheKey = cacheKey;
+          this._tourneyListCacheAt = Date.now();
+          return results;
+        });
       })();
 
       this._tourneyListCacheKey = cacheKey;
