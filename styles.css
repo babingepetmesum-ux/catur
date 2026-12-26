@@ -539,6 +539,60 @@ code {
   background: rgba(239, 68, 68, 0.12);
 }
 
+.player-bar.turn-urgent-self {
+  border-color: rgba(239, 68, 68, 0.78);
+  background: linear-gradient(90deg, rgba(153, 27, 27, 0.34), #141824 68%);
+  box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.25), 0 4px 16px rgba(239, 68, 68, 0.16);
+}
+
+.player-bar.turn-urgent-opp {
+  border-color: rgba(248, 113, 113, 0.55);
+  background: linear-gradient(90deg, rgba(127, 29, 29, 0.22), #141824 72%);
+}
+
+.turn-alert-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px 2px 5px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+  flex-shrink: 0;
+  letter-spacing: 0.01em;
+}
+
+.turn-alert-badge.is-self {
+  color: #ffffff;
+  background: linear-gradient(135deg, #ef4444, #b91c1c);
+  border: 1px solid rgba(254, 202, 202, 0.52);
+  box-shadow: 0 0 12px rgba(239, 68, 68, 0.42);
+  animation: turnUrgentPulse 1.45s ease-in-out infinite;
+}
+
+.turn-alert-badge.is-opp {
+  color: #fecaca;
+  background: rgba(220, 38, 38, 0.2);
+  border: 1px solid rgba(248, 113, 113, 0.52);
+}
+
+.turn-alert-badge .pw-emote {
+  flex-shrink: 0;
+}
+
+@keyframes turnUrgentPulse {
+  0%, 100% {
+    transform: translateY(0) scale(1);
+    box-shadow: 0 0 10px rgba(239, 68, 68, 0.36);
+  }
+  50% {
+    transform: translateY(-1px) scale(1.035);
+    box-shadow: 0 0 18px rgba(239, 68, 68, 0.65);
+  }
+}
+
 /* 3D Tabletop Chessboard Stage */
 .board-viewport {
   --board-tilt: 48deg;
