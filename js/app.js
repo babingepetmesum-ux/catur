@@ -38,6 +38,8 @@
     p2pSeq: 0,
     remoteSeq: 0,
     lockedPeerId: null,
+    lockedClientId: null,
+    p2pJoining: false,
     drawOfferPending: false,
     rematchRequestPending: false,
     lastIncomingPromptAt: 0,
@@ -405,6 +407,7 @@
     if (state.mode !== "casual-p2p" && state.mode !== "tournament") {
       state.p2pConnected = false;
       state.lockedPeerId = null;
+      state.lockedClientId = null;
       window.ChessP2P.leave();
       updateP2PRoomButtons();
       syncChatConnectionUI();
@@ -1526,15 +1529,65 @@
       el.textContent = col === "w" ? "♙" : "♟";
     };
 
+    const showP2pCallout =
+      (state.mode === "casual-p2p" || state.mode === "tournament") &&
+      state.p2pConnected &&
+      !state.gameOver;
+    const langNow = window.ChessI18n && window.ChessI18n.getLang ? window.ChessI18n.getLang() : "id";
+
+    const renderTurnBadge = (badgeEl, active, isSelf) => {
+      if (!badgeEl) return;
+      if (!active) {
+        badgeEl.classList.add("hidden");
+        badgeEl.classList.remove("is-self", "is-opp");
+        delete badgeEl.dataset.turnKey;
+        return;
+      }
+      const key = `${isSelf ? "self" : "opp"}:${langNow}`;
+      if (badgeEl.dataset.turnKey !== key) {
+        badgeEl.dataset.turnKey = key;
+        badgeEl.textContent = "";
+        const emoteCode = isSelf ? "36" : "46";
+        const emoteEl =
+          window.ChessPwEmotes && window.ChessPwEmotes.createEmoteElement
+            ? window.ChessPwEmotes.createEmoteElement(emoteCode, { size: "xs", decorative: true })
+            : null;
+        if (emoteEl) {
+          badgeEl.appendChild(emoteEl);
+        } else {
+          const fb = document.createElement("span");
+          fb.setAttribute("aria-hidden", "true");
+          fb.textContent = isSelf ? "👋" : "🤔";
+          badgeEl.appendChild(fb);
+        }
+        const txt = document.createElement("span");
+        txt.textContent = T(isSelf ? "turn_callout_self" : "turn_callout_opp");
+        badgeEl.appendChild(txt);
+      }
+      badgeEl.classList.toggle("is-self", isSelf);
+      badgeEl.classList.toggle("is-opp", !isSelf);
+      badgeEl.classList.remove("hidden");
+    };
+
+    const topActive = !state.gameOver && turn === topColor;
+    const bottomActive = !state.gameOver && turn === bottomColor;
+
     $("topPlayerName").textContent = getNameForColor(topColor);
     $("topPlayerSub").textContent = subText(topColor);
     renderBarPiece($("topAvatar"), topColor);
-    $("topPlayerBar").classList.toggle("active-turn", !state.gameOver && turn === topColor);
+    $("topPlayerBar").classList.toggle("active-turn", topActive);
+    $("topPlayerBar").classList.toggle("turn-urgent-self", showP2pCallout && topActive && topColor === state.playerColor);
+    $("topPlayerBar").classList.toggle("turn-urgent-opp", showP2pCallout && topActive && topColor !== state.playerColor);
+    renderTurnBadge($("topTurnBadge"), showP2pCallout && topActive, topColor === state.playerColor);
 
     $("bottomPlayerName").textContent = getNameForColor(bottomColor);
     $("bottomPlayerSub").textContent = subText(bottomColor);
     renderBarPiece($("bottomAvatar"), bottomColor);
-    $("bottomPlayerBar").classList.toggle("active-turn", !state.gameOver && turn === bottomColor);
+    $("bottomPlayerBar").classList.toggle("active-turn", bottomActive);
+    $("bottomPlayerBar").classList.toggle("turn-urgent-self", showP2pCallout && bottomActive && bottomColor === state.playerColor);
+    $("bottomPlayerBar").classList.toggle("turn-urgent-opp", showP2pCallout && bottomActive && bottomColor !== state.playerColor);
+    renderTurnBadge($("bottomTurnBadge"), showP2pCallout && bottomActive, bottomColor === state.playerColor);
+    renderTurnBadge($("fsTurnBadge"), showP2pCallout, turn === state.playerColor);
   }
 
   function renderClocks() {
@@ -1737,11 +1790,20 @@
           state.opponentWallet = data.walletAddress;
           state.lockedPeerId = peerId;
         } else {
-          if (state.lockedPeerId && peerId !== state.lockedPeerId && state.p2pConnected) {
+          const incomingCid = data.clientId ? String(data.clientId) : null;
+          const sameLockedSession =
+            Boolean(state.lockedClientId && incomingCid && incomingCid === state.lockedClientId);
+          if (
+            state.lockedPeerId &&
+            peerId !== state.lockedPeerId &&
+            !sameLockedSession &&
+            state.p2pConnected
+          ) {
             window.ChessP2P.sendControl({ kind: "room_full" }, peerId);
             return;
           }
           state.lockedPeerId = peerId;
+          if (incomingCid) state.lockedClientId = incomingCid;
         }
 
         state.p2pConnected = true;
@@ -1760,6 +1822,10 @@
             myColor = "b";
           } else {
             myColor = window.ChessP2P.clientId < String(data.clientId || "") ? "w" : "b";
+            if (myColor === "b") {
+              window.ChessP2P.isHost = false;
+              if (window.ChessP2P.stopLobbyAnnounce) window.ChessP2P.stopLobbyAnnounce();
+            }
           }
 
           const colorChanged = state.playerColor !== myColor;
@@ -2263,6 +2329,7 @@
     state.p2pOpponentName = T("waiting_opponent");
     state.opponentWallet = null;
     state.lockedPeerId = null;
+    state.lockedClientId = null;
     state.remoteSeq = 0;
     state.rematchRequestPending = false;
     state.drawOfferPending = false;
@@ -2287,11 +2354,14 @@
   }
 
   async function joinP2PRoom(roomCode, modeName, isHost, timeControl, joinOpts = {}) {
+    if (state.p2pJoining) return false;
+    state.p2pJoining = true;
     try {
       state.p2pConnected = false;
       state.p2pOpponentName = T("waiting_opponent");
       state.opponentWallet = null;
       state.lockedPeerId = null;
+      state.lockedClientId = null;
       state.remoteSeq = 0;
       clearChatLog();
       syncChatConnectionUI();
@@ -2308,7 +2378,7 @@
         sanitizeText($("p2pDisplayName").value, 24) ||
         T("player_default");
 
-      await window.ChessP2P.join(roomCode, {
+      const joinedCode = await window.ChessP2P.join(roomCode, {
         displayName: resolvedName,
         isHost,
         walletAddress: window.ShidoWeb3.account,
@@ -2322,6 +2392,7 @@
           return p ? { name: p.name } : null;
         }
       });
+      if (!joinedCode) return false;
 
       updateP2PRoomButtons();
       const roomLbl = formatRoomLabel(roomCode);
@@ -2339,10 +2410,30 @@
           timeControl: timeControl || "300|0"
         });
       }
+      return true;
     } catch (err) {
+      try {
+        window.ChessP2P.leave();
+      } catch {}
+      state.p2pConnected = false;
+      state.lockedPeerId = null;
+      state.lockedClientId = null;
+      if (state.mode === "casual-p2p") {
+        startNewGame({
+          mode: "ai",
+          difficulty: $("aiDifficulty") ? $("aiDifficulty").value : state.aiDifficulty,
+          playerColor: $("aiPlayerColor") ? $("aiPlayerColor").value : "w",
+          timeControl: $("aiTimeControl") ? $("aiTimeControl").value : "0|0"
+        });
+      }
       updateP2PRoomButtons();
-      showToast(`Gagal menghubungkan P2P: ${err.message}`, "err");
-      $("p2pStatusBox").textContent = `Gagal P2P: ${err.message}`;
+      syncChatConnectionUI();
+      const reason = (err && err.message) || "P2P Error";
+      showToast(T("p2p_join_failed", { reason }), "err");
+      if ($("p2pStatusBox")) $("p2pStatusBox").textContent = T("p2p_join_failed", { reason });
+      return false;
+    } finally {
+      state.p2pJoining = false;
     }
   }
 
@@ -4133,10 +4224,12 @@
           showToast(T("toast_lobby_waiting", { room: formatRoomLabel(code) }));
           return;
         }
-        await joinP2PRoom(code, "casual-p2p", true, $("p2pTimeControl").value, {
+        const joined = await joinP2PRoom(code, "casual-p2p", true, $("p2pTimeControl").value, {
           forcePublish: true
         });
-        showToast(T("toast_lobby_waiting", { room: formatRoomLabel(code) }));
+        if (joined) {
+          showToast(T("toast_lobby_waiting", { room: formatRoomLabel(code) }));
+        }
       });
     }
 

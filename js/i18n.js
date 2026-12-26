@@ -214,6 +214,8 @@
       status_finished: "Selesai",
       turn_white: "Giliran Putih",
       turn_black: "Giliran Hitam",
+      turn_callout_self: "Ayo giliranmu!",
+      turn_callout_opp: "Giliran lawan jalan!",
       check_suffix: "{turn} (Skak!)",
       moves_empty: "Belum ada langkah.",
 
@@ -475,7 +477,8 @@
       p2p_auth_rejected: "Koneksi P2P ditolak: tanda tangan wallet lawan tidak valid.",
       toast_draw_declined: "Lawan menolak tawaran remis.",
       toast_rematch_started: "Rematch dimulai! Warna bidak ditukar.",
-      toast_invite_copied: "Link undangan disalin! Kirim ke teman Anda."
+      toast_invite_copied: "Link undangan disalin! Kirim ke teman Anda.",
+      p2p_join_failed: "Gagal menghubungkan room P2P: {reason}. Silakan coba lagi."
     },
 
     en: {
@@ -685,6 +688,8 @@
       status_finished: "Finished",
       turn_white: "White's Turn",
       turn_black: "Black's Turn",
+      turn_callout_self: "Your turn, move now!",
+      turn_callout_opp: "Opponent's turn!",
       check_suffix: "{turn} (Check!)",
       moves_empty: "No moves yet.",
 
@@ -946,7 +951,8 @@
       p2p_auth_rejected: "P2P connection rejected: invalid opponent wallet signature.",
       toast_draw_declined: "Opponent declined the draw offer.",
       toast_rematch_started: "Rematch started! Piece colors swapped.",
-      toast_invite_copied: "Invite link copied! Share it with your friend."
+      toast_invite_copied: "Invite link copied! Share it with your friend.",
+      p2p_join_failed: "Failed to join P2P room: {reason}. Please try again."
     }
   };
 
