@@ -494,7 +494,18 @@ code {
   display: inline-block;
   vertical-align: middle;
   line-height: 0;
-  opacity: 0.92;
+  opacity: 0.94;
+  overflow: hidden;
+}
+
+.captured-mini .piece-sprite-stage {
+  min-height: 0;
+  place-items: center;
+}
+
+.captured-mini .piece-img {
+  max-width: 100%;
+  max-height: 100%;
 }
 
 .captured-mini:has(> svg) {
@@ -1685,6 +1696,41 @@ code {
 
 .board-viewport:hover .camera-hint-pill {
   opacity: 0.92;
+}
+
+.naruto-hero-hud {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 12;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(9, 13, 24, 0.84);
+  border: 1px solid var(--hero-accent, rgba(56, 189, 248, 0.6));
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45), 0 0 12px rgba(56, 189, 248, 0.22);
+  backdrop-filter: blur(8px);
+  color: #f8fafc;
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.naruto-hero-hud .hero-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--hero-accent, #38bdf8);
+  box-shadow: 0 0 8px var(--hero-accent, #38bdf8);
+}
+
+.naruto-hero-hud .hero-jutsu {
+  color: var(--hero-accent, #7dd3fc);
+  font-weight: 600;
 }
 
 /* Unified Compact Control Dock */
