@@ -598,6 +598,24 @@
       state.selectedSquare = square;
       const verboseMoves = state.chess.moves({ square, verbose: true });
       state.legalTargets = verboseMoves.map((m) => m.to);
+      const isNarutoSkin =
+        window.ChessPiecesTheme &&
+        window.ChessPiecesTheme.getTheme &&
+        window.ChessPiecesTheme.getTheme() === "naruto";
+      if (isNarutoSkin && window.ChessSound && window.ChessSound.playJutsuCharge) {
+        let jt = "";
+        if (window.NarutoRoster) {
+          const hs = window.NarutoRoster.computeHeroState(state.chess);
+          const hid = window.NarutoRoster.getHeroIdForPiece(
+            square,
+            `${piece.color}${piece.type.toUpperCase()}`,
+            hs.sqToHero
+          );
+          const heroObj = window.NarutoRoster.getHero(hid);
+          if (heroObj) jt = heroObj.jutsuType;
+        }
+        window.ChessSound.playJutsuCharge(piece.color === "w", jt);
+      }
       renderBoard();
       return;
     }
@@ -673,6 +691,19 @@
     }
     state.lastTickAt = Date.now();
 
+    const isNarutoSkin =
+      window.ChessPiecesTheme &&
+      window.ChessPiecesTheme.getTheme &&
+      window.ChessPiecesTheme.getTheme() === "naruto";
+    const postHeroState =
+      isNarutoSkin && window.NarutoRoster
+        ? window.NarutoRoster.computeHeroState(state.chess)
+        : null;
+    const capturedHeroId =
+      postHeroState && moveObj.captured && postHeroState.captured.length
+        ? postHeroState.captured[postHeroState.captured.length - 1].heroId
+        : null;
+
     state.selectedSquare = null;
     state.legalTargets = [];
     state.lastMove = { from: moveObj.from, to: moveObj.to };
@@ -680,6 +711,7 @@
       from: moveObj.from,
       to: moveObj.to,
       captured: moveObj.captured || null,
+      capturedHeroId,
       moveObj,
       rookMove: window.ChessAnimations ? window.ChessAnimations.getCastledRookMove(moveObj) : null
     };
@@ -694,8 +726,22 @@
     window.AntiCheat.markTurnStart(state.chess.turn());
 
     // Sound FX
-    if (state.chess.inCheck()) window.ChessSound.playCheck();
-    else window.ChessSound.playMove(moveObj);
+    if (isNarutoSkin && window.ChessSound.playRasengan) {
+      const movedHeroId = postHeroState && postHeroState.sqToHero ? postHeroState.sqToHero[moveObj.to] : null;
+      const movedHero = movedHeroId && window.NarutoRoster ? window.NarutoRoster.getHero(movedHeroId) : null;
+      window.ChessSound.playRasengan(
+        moveObj.color === "w",
+        Boolean(moveObj.captured),
+        movedHero ? movedHero.jutsuType : ""
+      );
+      if (state.chess.inCheck()) {
+        setTimeout(() => window.ChessSound.playCheck(), 260);
+      }
+    } else if (state.chess.inCheck()) {
+      window.ChessSound.playCheck();
+    } else {
+      window.ChessSound.playMove(moveObj);
+    }
 
     renderAll();
 
@@ -1275,6 +1321,38 @@
   function renderBoard() {
     if (!state.chess) return;
 
+    const currentTheme = window.ChessPiecesTheme.getTheme();
+    const heroState =
+      currentTheme === "naruto" && window.NarutoRoster
+        ? window.NarutoRoster.computeHeroState(state.chess)
+        : null;
+    const heroHud = $("narutoHeroHud");
+    if (heroHud) {
+      if (currentTheme === "naruto" && state.selectedSquare && heroState && window.NarutoRoster) {
+        const selPiece = state.chess.get(state.selectedSquare);
+        const selHeroId = selPiece
+          ? window.NarutoRoster.getHeroIdForPiece(
+              state.selectedSquare,
+              `${selPiece.color}${selPiece.type.toUpperCase()}`,
+              heroState.sqToHero
+            )
+          : null;
+        const selHero = selHeroId ? window.NarutoRoster.getHero(selHeroId) : null;
+        if (selHero) {
+          const langNow = window.ChessI18n && window.ChessI18n.getLang ? window.ChessI18n.getLang() : "id";
+          const jLabel = langNow === "en" ? selHero.jutsuEn : selHero.jutsuId;
+          const hexCss = `#${(selHero.mainHex || 0x38bdf8).toString(16).padStart(6, "0")}`;
+          heroHud.style.setProperty("--hero-accent", hexCss);
+          heroHud.innerHTML = `<span class="hero-dot" aria-hidden="true"></span><span>${escapeHtml(selHero.name)}</span><span class="hero-jutsu">· ${escapeHtml(jLabel)}</span>`;
+          heroHud.classList.remove("hidden");
+        } else {
+          heroHud.classList.add("hidden");
+        }
+      } else {
+        heroHud.classList.add("hidden");
+      }
+    }
+
     const use2DBoard = isClassic2DMode();
     const mount = $("threeCanvasMount");
     const persp = $("boardPerspective");
@@ -1294,7 +1372,8 @@
         legalTargets: state.legalTargets,
         lastMove: state.lastMove,
         pendingAnim: state.pendingAnim,
-        theme: window.ChessPiecesTheme.getTheme(),
+        theme: currentTheme,
+        heroMap: heroState ? heroState.sqToHero : null,
         showRoleMarkers: state.showRoleMarkers,
         isCheck: state.chess.inCheck(),
         isCheckmate: state.chess.isCheckmate(),
@@ -1407,9 +1486,14 @@
           const staggerSec = (((fileIdx * 7 + rankNum * 13) % 16) * -0.31).toFixed(2);
           actorEl.style.setProperty("--anim-delay", `${staggerSec}s`);
 
-          const facingOpts = { ...getPieceFacingOptions(piece, fIdx), withProps: true };
+          const pKey = getPieceKey(piece);
+          const heroId =
+            currentTheme === "naruto" && window.NarutoRoster
+              ? window.NarutoRoster.getHeroIdForPiece(sq, pKey, heroState ? heroState.sqToHero : null)
+              : null;
+          const facingOpts = { ...getPieceFacingOptions(piece, fIdx), withProps: true, heroId };
           actorEl.innerHTML =
-            window.ChessPiecesTheme.getMarkup(getPieceKey(piece), facingOpts) || "";
+            window.ChessPiecesTheme.getMarkup(pKey, facingOpts) || "";
 
           pWrap.appendChild(actorEl);
           pWrap.addEventListener("click", (e) => {
@@ -1633,20 +1717,41 @@
     let whiteMat = 0;
     let blackMat = 0;
 
-    ["q", "r", "b", "n", "p"].forEach((t) => {
-      whiteMat += current.w[t] * PIECE_VALUES[t];
-      blackMat += current.b[t] * PIECE_VALUES[t];
-      for (let i = 0; i < startCount.b[t] - current.b[t]; i++) {
-        capturedByWhite.push(`b${t.toUpperCase()}`);
-      }
-      for (let i = 0; i < startCount.w[t] - current.w[t]; i++) {
-        capturedByBlack.push(`w${t.toUpperCase()}`);
-      }
-    });
+    const isNarutoSkin =
+      window.ChessPiecesTheme &&
+      window.ChessPiecesTheme.getTheme &&
+      window.ChessPiecesTheme.getTheme() === "naruto";
+
+    if (isNarutoSkin && window.NarutoRoster) {
+      const hs = window.NarutoRoster.computeHeroState(state.chess);
+      const rankOrder = { q: 0, r: 1, b: 2, n: 3, p: 4 };
+      hs.captured.forEach((cap) => {
+        const entry = { key: `${cap.color}${String(cap.type || "p").toUpperCase()}`, heroId: cap.heroId };
+        if (cap.color === "b") capturedByWhite.push(entry);
+        else capturedByBlack.push(entry);
+      });
+      capturedByWhite.sort((a, b) => (rankOrder[a.key[1].toLowerCase()] ?? 9) - (rankOrder[b.key[1].toLowerCase()] ?? 9));
+      capturedByBlack.sort((a, b) => (rankOrder[a.key[1].toLowerCase()] ?? 9) - (rankOrder[b.key[1].toLowerCase()] ?? 9));
+      ["q", "r", "b", "n", "p"].forEach((t) => {
+        whiteMat += current.w[t] * PIECE_VALUES[t];
+        blackMat += current.b[t] * PIECE_VALUES[t];
+      });
+    } else {
+      ["q", "r", "b", "n", "p"].forEach((t) => {
+        whiteMat += current.w[t] * PIECE_VALUES[t];
+        blackMat += current.b[t] * PIECE_VALUES[t];
+        for (let i = 0; i < startCount.b[t] - current.b[t]; i++) {
+          capturedByWhite.push({ key: `b${t.toUpperCase()}`, heroId: null });
+        }
+        for (let i = 0; i < startCount.w[t] - current.w[t]; i++) {
+          capturedByBlack.push({ key: `w${t.toUpperCase()}`, heroId: null });
+        }
+      });
+    }
 
     const renderTray = (el, piecesList, adv) => {
       el.innerHTML = piecesList
-        .map((k) => `<span class="captured-mini">${window.ChessPiecesTheme.getMarkup(k) || ""}</span>`)
+        .map((item) => `<span class="captured-mini">${window.ChessPiecesTheme.getMarkup(item.key, { heroId: item.heroId }) || ""}</span>`)
         .join("");
       if (adv > 0) {
         const badge = document.createElement("span");

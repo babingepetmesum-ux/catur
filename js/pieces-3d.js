@@ -59,7 +59,44 @@
       hoodOwlCloth: std(0x1e222e, 0.75, 0.06),
       gargoyleStone: std(0x474c59, 0.78, 0.12),
       obsidianWall: std(0x2d313f, 0.68, 0.16),
-      kittenFur: std(0x1c1e28, 0.66, 0.05)
+      kittenFur: std(0x1c1e28, 0.66, 0.05),
+      // Naruto & Akatsuki palette
+      skinPeach: std(0xf6c7a6, 0.66, 0.02),
+      narutoOrange: std(0xf97316, 0.56, 0.06, { emissive: 0x7c2d12, emissiveIntensity: 0.14 }),
+      narutoBlack: std(0x1e293b, 0.65, 0.08),
+      narutoYellow: std(0xfacc15, 0.52, 0.08, { emissive: 0x854d0e, emissiveIntensity: 0.16 }),
+      hokageWhite: phys(0xf8fafc, 0.34, 0.05, 0.25),
+      hokageRed: std(0xdc2626, 0.52, 0.08, { emissive: 0x7f1d1d, emissiveIntensity: 0.18 }),
+      kuramaGold: std(0xfbbf24, 0.22, 0.25, { emissive: 0xf59e0b, emissiveIntensity: 0.95 }),
+      konohaGreen: std(0x15803d, 0.66, 0.06),
+      kakashiHair: std(0xe2e8f0, 0.52, 0.12),
+      akatsukiCoat: std(0x11131a, 0.58, 0.12),
+      akatsukiCloud: std(0xef4444, 0.36, 0.12, { emissive: 0x991b1b, emissiveIntensity: 0.45 }),
+      painHair: std(0xea580c, 0.52, 0.08),
+      uchihaHair: std(0x172554, 0.46, 0.14),
+      sharinganGlow: std(0xef4444, 0.16, 0.1, { emissive: 0xdc2626, emissiveIntensity: 1.1 }),
+      rinneganGlow: std(0xd8b4fe, 0.2, 0.15, { emissive: 0x9333ea, emissiveIntensity: 0.8 }),
+      tobiMask: std(0xf97316, 0.38, 0.12),
+      rasenganCore: new THREE.MeshBasicMaterial({ color: 0xe0f2fe }),
+      rasenganShell: new THREE.MeshBasicMaterial({
+        color: 0x38bdf8,
+        transparent: true,
+        opacity: 0.62,
+        depthWrite: false
+      }),
+      rasenganRing: new THREE.MeshBasicMaterial({
+        color: 0x7dd3fc,
+        transparent: true,
+        opacity: 0.9,
+        side: THREE.DoubleSide
+      }),
+      chidoriCore: new THREE.MeshBasicMaterial({ color: 0xddd6fe }),
+      chidoriShell: new THREE.MeshBasicMaterial({
+        color: 0x6366f1,
+        transparent: true,
+        opacity: 0.68,
+        depthWrite: false
+      })
     };
   }
 
@@ -812,6 +849,463 @@
     return g;
   }
 
+  function createRasenganOrb(THREE, P, { scale = 1, shuriken = false, isChidori = false } = {}) {
+    const wrap = new THREE.Group();
+    wrap.name = isChidori ? "chidoriGroup" : "rasenganGroup";
+    wrap.visible = false;
+    wrap.scale.setScalar(scale);
+
+    const coreMat = isChidori ? P.chidoriCore : P.rasenganCore;
+    const shellMat = isChidori ? P.chidoriShell : P.rasenganShell;
+    const ringMat = isChidori ? P.purpleGlow : P.rasenganRing;
+
+    wrap.add(
+      makeMesh(THREE, new THREE.SphereGeometry(0.11, 14, 12), coreMat, 0, 0, 0),
+      makeMesh(THREE, new THREE.SphereGeometry(0.175, 16, 14), shellMat, 0, 0, 0)
+    );
+
+    const ring1 = makeMesh(THREE, new THREE.TorusGeometry(0.20, 0.016, 8, 24), ringMat, 0, 0, 0, 0.6, 0.2, 0);
+    ring1.name = "rasenganRing1";
+    const ring2 = makeMesh(THREE, new THREE.TorusGeometry(0.22, 0.014, 8, 24), ringMat, 0, 0, 0, -0.7, 0.9, 0.4);
+    ring2.name = "rasenganRing2";
+    wrap.add(ring1, ring2);
+
+    if (shuriken) {
+      const blades = new THREE.Group();
+      blades.name = "shurikenBlades";
+      for (let i = 0; i < 4; i++) {
+        const ang = (i * Math.PI) / 2;
+        const b = makeMesh(THREE, new THREE.ConeGeometry(0.08, 0.26, 4), ringMat, Math.cos(ang) * 0.22, 0, Math.sin(ang) * 0.22);
+        b.rotation.z = -Math.PI / 2;
+        b.rotation.y = -ang;
+        blades.add(b);
+      }
+      wrap.add(blades);
+    }
+    return wrap;
+  }
+
+  function addShinobiHair(THREE, head, mat, style) {
+    if (style === "naruto" || style === "minato") {
+      const spikes = style === "minato" ? 10 : 8;
+      for (let i = 0; i < spikes; i++) {
+        const a = (i / spikes) * Math.PI * 2;
+        const len = style === "minato" ? 0.16 : 0.13;
+        const s = makeMesh(
+          THREE,
+          new THREE.ConeGeometry(0.048, len, 6),
+          mat,
+          Math.sin(a) * 0.11,
+          0.11 + (i % 2) * 0.03,
+          Math.cos(a) * 0.10,
+          Math.cos(a) * 0.85,
+          0,
+          -Math.sin(a) * 0.85
+        );
+        head.add(s);
+      }
+      // Top crown spikes
+      head.add(
+        makeMesh(THREE, new THREE.ConeGeometry(0.052, 0.14, 6), mat, 0, 0.18, -0.02, -0.3, 0, 0),
+        makeMesh(THREE, new THREE.ConeGeometry(0.042, 0.12, 6), mat, -0.06, 0.15, 0.07, 0.55, 0, 0.35),
+        makeMesh(THREE, new THREE.ConeGeometry(0.042, 0.12, 6), mat, 0.06, 0.15, 0.07, 0.55, 0, -0.35)
+      );
+      return;
+    }
+    if (style === "kakashi") {
+      head.add(makeMesh(THREE, new THREE.SphereGeometry(0.145, 12, 10), mat, 0, 0.04, -0.02));
+      for (let i = 0; i < 6; i++) {
+        head.add(
+          makeMesh(THREE, new THREE.ConeGeometry(0.055, 0.19, 6), mat, -0.04 + i * 0.025, 0.17, -0.02 + (i % 2) * 0.03, -0.35, 0, -0.52)
+        );
+      }
+      return;
+    }
+    if (style === "uchiha" || style === "pain") {
+      head.add(makeMesh(THREE, new THREE.SphereGeometry(0.145, 12, 10), mat, 0, 0.03, -0.025));
+      for (let i = 0; i < 7; i++) {
+        const a = -1.2 + i * 0.4;
+        head.add(
+          makeMesh(THREE, new THREE.ConeGeometry(0.046, 0.15, 6), mat, Math.sin(a) * 0.12, 0.11, -0.08 + Math.cos(a) * 0.04, -0.9, 0, -Math.sin(a) * 0.6)
+        );
+      }
+    }
+  }
+
+  function buildShinobiPiece(THREE, P, cfg) {
+    const g = new THREE.Group();
+    const y0 = addTurnedBase(THREE, P, g, cfg.baseRadius || 0.33, cfg.isWhite);
+
+    const torso = new THREE.Group();
+    torso.name = "torsoGroup";
+    torso.position.set(0, y0, 0);
+
+    // Legs + shinobi sandals
+    torso.add(
+      makeMesh(THREE, new THREE.CylinderGeometry(0.05, 0.045, 0.16, 10), cfg.pantsMat, -0.07, 0.08, 0),
+      makeMesh(THREE, new THREE.CylinderGeometry(0.05, 0.045, 0.16, 10), cfg.pantsMat, 0.07, 0.08, 0),
+      makeMesh(THREE, new THREE.BoxGeometry(0.08, 0.04, 0.12), P.narutoBlack, -0.07, 0.02, 0.02),
+      makeMesh(THREE, new THREE.BoxGeometry(0.08, 0.04, 0.12), P.narutoBlack, 0.07, 0.02, 0.02)
+    );
+
+    // Main tunic / jacket or cloak
+    const bodyHeight = cfg.isCloak ? 0.38 : 0.30;
+    const bodyY = cfg.isCloak ? 0.31 : 0.29;
+    torso.add(
+      makeMesh(
+        THREE,
+        new THREE.CylinderGeometry(0.115, cfg.isCloak ? 0.20 : 0.135, bodyHeight, 14),
+        cfg.coatMat,
+        0,
+        bodyY,
+        0
+      )
+    );
+
+    // Iconic visual accents: Akatsuki red clouds, Hokage flames, Kurama chakra collar
+    if (cfg.akatsukiClouds) {
+      torso.add(
+        makeMesh(THREE, new THREE.TorusGeometry(0.13, 0.026, 8, 16), cfg.coatMat, 0, 0.49, -0.01, Math.PI / 2, 0, 0),
+        makeMesh(THREE, new THREE.SphereGeometry(0.044, 8, 8), P.akatsukiCloud, -0.08, 0.32, 0.145),
+        makeMesh(THREE, new THREE.SphereGeometry(0.042, 8, 8), P.akatsukiCloud, 0.09, 0.22, 0.155),
+        makeMesh(THREE, new THREE.SphereGeometry(0.046, 8, 8), P.akatsukiCloud, 0.02, 0.34, -0.155)
+      );
+    } else if (cfg.hokageCloak) {
+      // Red flame hem & gold Hokage sash
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        torso.add(
+          makeMesh(THREE, new THREE.ConeGeometry(0.045, 0.13, 5), P.hokageRed, Math.sin(a) * 0.175, 0.17, Math.cos(a) * 0.175)
+        );
+      }
+      torso.add(makeMesh(THREE, new THREE.TorusGeometry(0.125, 0.022, 8, 16), P.hokageRed, 0, 0.48, 0, Math.PI / 2, 0, 0));
+    } else if (cfg.kuramaAura) {
+      // Kurama glowing chakra tails & collar magatama
+      torso.add(makeMesh(THREE, new THREE.TorusGeometry(0.125, 0.022, 8, 16), P.kuramaGold, 0, 0.46, 0, Math.PI / 2, 0, 0));
+      for (let t = -1; t <= 1; t++) {
+        torso.add(
+          makeMesh(THREE, new THREE.ConeGeometry(0.048, 0.34, 6), P.kuramaGold, t * 0.09, 0.30, -0.18, -0.85, t * 0.35, 0)
+        );
+      }
+    } else if (cfg.jouninVest) {
+      torso.add(makeMesh(THREE, new THREE.CylinderGeometry(0.125, 0.14, 0.24, 12), P.konohaGreen, 0, 0.31, 0));
+    } else {
+      // Naruto black shoulder trim + swirl badge
+      torso.add(
+        makeMesh(THREE, new THREE.CylinderGeometry(0.122, 0.125, 0.08, 12), P.narutoBlack, 0, 0.40, 0),
+        makeMesh(THREE, new THREE.CylinderGeometry(0.036, 0.036, 0.02, 10), P.hokageRed, 0, 0.31, -0.135, Math.PI / 2, 0, 0)
+      );
+    }
+
+    // Articulated Head Group
+    const head = new THREE.Group();
+    head.name = "headGroup";
+    head.position.set(0, 0.56, 0.01);
+    head.add(makeMesh(THREE, new THREE.SphereGeometry(0.14, 16, 12), P.skinPeach, 0, 0, 0));
+
+    if (cfg.tobiMask) {
+      head.add(
+        makeMesh(THREE, new THREE.SphereGeometry(0.146, 16, 12), P.tobiMask, 0, 0, 0.008),
+        makeMesh(THREE, new THREE.TorusGeometry(0.075, 0.012, 6, 18), P.akatsukiCoat, 0.02, 0.01, 0.132),
+        makeMesh(THREE, new THREE.SphereGeometry(0.022, 8, 8), P.sharinganGlow, 0.042, 0.015, 0.142)
+      );
+    } else {
+      const eyeMat = cfg.eyeMat || P.eyeSky;
+      if (cfg.kakashiMask) {
+        head.add(
+          makeMesh(THREE, new THREE.CylinderGeometry(0.142, 0.132, 0.11, 14), P.kakashiMask, 0, -0.045, 0.006),
+          makeMesh(THREE, new THREE.SphereGeometry(0.02, 8, 8), P.sharinganGlow, -0.045, 0.018, 0.132),
+          makeMesh(THREE, new THREE.SphereGeometry(0.018, 8, 8), P.eyeDark, 0.045, 0.018, 0.132)
+        );
+      } else {
+        addEyePair(THREE, P, head, eyeMat, 0.048, 0.01, 0.128, 0.022);
+      }
+      // Hitai-ate Ninja Headband (Konoha silver plate)
+      head.add(
+        makeMesh(THREE, new THREE.TorusGeometry(0.142, 0.018, 8, 22), cfg.bandClothMat || P.narutoBlack, 0, 0.065, 0, Math.PI / 2, 0, 0),
+        makeMesh(THREE, new THREE.BoxGeometry(0.12, 0.046, 0.025), P.silver, 0, 0.068, 0.138)
+      );
+    }
+
+    if (cfg.hokageHat) {
+      const crown = new THREE.Group();
+      crown.name = "crownGroup";
+      crown.position.set(0, 0.14, 0);
+      crown.add(
+        makeMesh(THREE, new THREE.ConeGeometry(0.24, 0.14, 16), P.hokageRed, 0, 0.04, 0),
+        makeMesh(THREE, new THREE.CylinderGeometry(0.12, 0.13, 0.07, 14), P.hokageWhite, 0, -0.01, 0),
+        makeMesh(THREE, new THREE.BoxGeometry(0.06, 0.05, 0.02), P.gold, 0, 0.02, 0.13)
+      );
+      head.add(crown);
+    }
+
+    if (cfg.kasaHat) {
+      const hat = new THREE.Group();
+      hat.name = "hatGroup";
+      hat.position.set(0, 0.13, 0);
+      hat.add(makeMesh(THREE, new THREE.ConeGeometry(0.23, 0.12, 16), P.creamFur, 0, 0.03, 0));
+      head.add(hat);
+    }
+
+    addShinobiHair(THREE, head, cfg.hairMat, cfg.hairStyle);
+    torso.add(head);
+
+    // Articulated Arms (pivoted at shoulder for Naruto Run & Rasengan Thrust!)
+    const armL = new THREE.Group();
+    armL.name = "armL";
+    armL.position.set(0.145, 0.40, 0);
+    armL.add(
+      makeMesh(THREE, new THREE.CylinderGeometry(0.036, 0.032, 0.21, 8), cfg.sleeveMat, 0.01, -0.09, 0.02, -0.25, 0, -0.18),
+      makeMesh(THREE, new THREE.SphereGeometry(0.034, 8, 8), P.skinPeach, 0.025, -0.19, 0.05)
+    );
+
+    const armR = new THREE.Group();
+    armR.name = "armR";
+    armR.position.set(-0.145, 0.40, 0);
+    armR.add(
+      makeMesh(THREE, new THREE.CylinderGeometry(0.036, 0.032, 0.21, 8), cfg.sleeveMat, -0.01, -0.09, 0.02, -0.25, 0, 0.18),
+      makeMesh(THREE, new THREE.SphereGeometry(0.034, 8, 8), P.skinPeach, -0.025, -0.19, 0.05)
+    );
+
+    // Attach Rasengan (Konoha/Naruto) or Chidori (Akatsuki) in right hand!
+    const jutsuOrb = createRasenganOrb(THREE, P, {
+      scale: cfg.rasenganScale || 1.0,
+      shuriken: Boolean(cfg.rasenshuriken),
+      isChidori: !cfg.isWhite
+    });
+    jutsuOrb.position.set(-0.02, -0.18, 0.16);
+    armR.add(jutsuOrb);
+
+    if (cfg.hasKunai) {
+      const wpn = new THREE.Group();
+      wpn.name = "weaponGroup";
+      wpn.position.set(0.025, -0.18, 0.11);
+      wpn.add(
+        makeMesh(THREE, new THREE.ConeGeometry(0.024, 0.15, 4), P.kunaiMetal, 0, 0, 0.04, Math.PI / 2, 0, 0),
+        makeMesh(THREE, new THREE.TorusGeometry(0.02, 0.006, 6, 12), P.gold, 0, 0, -0.05)
+      );
+      armL.add(wpn);
+    }
+
+    if (cfg.hasSword) {
+      const wpn = new THREE.Group();
+      wpn.name = "weaponGroup";
+      wpn.position.set(0.02, -0.17, 0.08);
+      wpn.add(
+        makeMesh(THREE, new THREE.BoxGeometry(0.018, 0.022, 0.42), P.silver, 0, 0.02, 0.16),
+        makeMesh(THREE, new THREE.CylinderGeometry(0.025, 0.025, 0.015, 8), P.gold, 0, 0.02, -0.03)
+      );
+      armL.add(wpn);
+    }
+
+    torso.add(armL, armR);
+    g.add(torso);
+    return g;
+  }
+
+  function buildKonohaTower(THREE, P) {
+    const g = new THREE.Group();
+    const y0 = addTurnedBase(THREE, P, g, 0.35, true);
+    g.add(
+      makeMesh(THREE, new THREE.BoxGeometry(0.38, 0.44, 0.38), P.hokageWhite, 0, y0 + 0.22, 0),
+      makeMesh(THREE, new THREE.BoxGeometry(0.44, 0.08, 0.44), P.hokageRed, 0, y0 + 0.46, 0),
+      makeMesh(THREE, new THREE.ConeGeometry(0.34, 0.22, 4), P.konohaGreen, 0, y0 + 0.60, 0, 0, Math.PI / 4, 0),
+      makeMesh(THREE, new THREE.CylinderGeometry(0.06, 0.06, 0.03, 14), P.narutoOrange, 0, y0 + 0.32, 0.20, Math.PI / 2, 0, 0)
+    );
+    const door = new THREE.Group();
+    door.name = "doorGroup";
+    door.position.set(-0.075, y0 + 0.11, 0.195);
+    door.add(makeMesh(THREE, new THREE.BoxGeometry(0.15, 0.22, 0.025), P.woodDark, 0.075, 0, 0));
+    g.add(door);
+
+    // Hidden Rasengan orb on roof sentinel arm so even Rook capture fires Rasengan!
+    const armR = new THREE.Group();
+    armR.name = "armR";
+    armR.position.set(0, y0 + 0.46, 0.18);
+    const orb = createRasenganOrb(THREE, P, { scale: 1.15 });
+    orb.position.set(0, 0.04, 0.16);
+    armR.add(orb);
+    g.add(armR);
+    return g;
+  }
+
+  function buildAkatsukiTower(THREE, P) {
+    const g = new THREE.Group();
+    const y0 = addTurnedBase(THREE, P, g, 0.35, false);
+    g.add(
+      makeMesh(THREE, new THREE.CylinderGeometry(0.22, 0.26, 0.50, 8), P.akatsukiCoat, 0, y0 + 0.25, 0),
+      makeMesh(THREE, new THREE.SphereGeometry(0.065, 10, 10), P.akatsukiCloud, 0, y0 + 0.28, 0.23),
+      makeMesh(THREE, new THREE.ConeGeometry(0.26, 0.20, 6), P.darkIron, 0, y0 + 0.60, 0)
+    );
+    const crystal = makeMesh(THREE, new THREE.OctahedronGeometry(0.075, 0), P.sharinganGlow, 0, y0 + 0.72, 0);
+    crystal.name = "crystalMesh";
+    g.add(crystal);
+
+    const door = new THREE.Group();
+    door.name = "doorGroup";
+    door.position.set(0, y0 + 0.12, 0.25);
+    door.add(makeMesh(THREE, new THREE.BoxGeometry(0.15, 0.22, 0.025), P.darkIron, 0, 0, 0));
+    g.add(door);
+
+    const armR = new THREE.Group();
+    armR.name = "armR";
+    armR.position.set(0, y0 + 0.42, 0.20);
+    const orb = createRasenganOrb(THREE, P, { scale: 1.1, isChidori: true });
+    orb.position.set(0, 0.04, 0.16);
+    armR.add(orb);
+    g.add(armR);
+    return g;
+  }
+
+  const NARUTO_BUILDERS = {
+    wK: (THREE, P) =>
+      buildShinobiPiece(THREE, P, {
+        isWhite: true,
+        baseRadius: 0.36,
+        isCloak: true,
+        hokageCloak: true,
+        hokageHat: true,
+        coatMat: P.hokageWhite,
+        sleeveMat: P.hokageWhite,
+        pantsMat: P.narutoBlack,
+        hairMat: P.narutoYellow,
+        hairStyle: "naruto",
+        eyeMat: P.eyeSky,
+        rasenganScale: 1.35
+      }),
+    wQ: (THREE, P) =>
+      buildShinobiPiece(THREE, P, {
+        isWhite: true,
+        baseRadius: 0.34,
+        kuramaAura: true,
+        coatMat: P.narutoOrange,
+        sleeveMat: P.narutoOrange,
+        pantsMat: P.narutoBlack,
+        hairMat: P.narutoYellow,
+        hairStyle: "naruto",
+        eyeMat: P.kuramaGold,
+        rasenganScale: 1.2,
+        rasenshuriken: true
+      }),
+    wB: (THREE, P) =>
+      buildShinobiPiece(THREE, P, {
+        isWhite: true,
+        baseRadius: 0.32,
+        jouninVest: true,
+        kakashiMask: true,
+        coatMat: P.narutoBlack,
+        sleeveMat: P.narutoBlack,
+        pantsMat: P.narutoBlack,
+        hairMat: P.kakashiHair,
+        hairStyle: "kakashi",
+        rasenganScale: 1.05
+      }),
+    wN: (THREE, P) =>
+      buildShinobiPiece(THREE, P, {
+        isWhite: true,
+        baseRadius: 0.33,
+        isCloak: true,
+        hokageCloak: true,
+        hasKunai: true,
+        coatMat: P.hokageWhite,
+        sleeveMat: P.hokageWhite,
+        pantsMat: P.narutoBlack,
+        hairMat: P.narutoYellow,
+        hairStyle: "minato",
+        eyeMat: P.eyeSky,
+        rasenganScale: 1.15
+      }),
+    wR: buildKonohaTower,
+    wP: (THREE, P) =>
+      buildShinobiPiece(THREE, P, {
+        isWhite: true,
+        baseRadius: 0.30,
+        coatMat: P.narutoOrange,
+        sleeveMat: P.narutoOrange,
+        pantsMat: P.narutoOrange,
+        hairMat: P.narutoYellow,
+        hairStyle: "naruto",
+        eyeMat: P.eyeSky,
+        rasenganScale: 0.92
+      }),
+    bK: (THREE, P) =>
+      buildShinobiPiece(THREE, P, {
+        isWhite: false,
+        baseRadius: 0.36,
+        isCloak: true,
+        akatsukiClouds: true,
+        coatMat: P.akatsukiCoat,
+        sleeveMat: P.akatsukiCoat,
+        pantsMat: P.akatsukiCoat,
+        hairMat: P.painHair,
+        hairStyle: "pain",
+        eyeMat: P.rinneganGlow,
+        bandClothMat: P.akatsukiCoat,
+        rasenganScale: 1.3
+      }),
+    bQ: (THREE, P) =>
+      buildShinobiPiece(THREE, P, {
+        isWhite: false,
+        baseRadius: 0.34,
+        isCloak: true,
+        akatsukiClouds: true,
+        hasSword: true,
+        coatMat: P.akatsukiCoat,
+        sleeveMat: P.akatsukiCoat,
+        pantsMat: P.akatsukiCoat,
+        hairMat: P.uchihaHair,
+        hairStyle: "uchiha",
+        eyeMat: P.sharinganGlow,
+        bandClothMat: P.akatsukiCoat,
+        rasenganScale: 1.2
+      }),
+    bB: (THREE, P) =>
+      buildShinobiPiece(THREE, P, {
+        isWhite: false,
+        baseRadius: 0.32,
+        isCloak: true,
+        akatsukiClouds: true,
+        tobiMask: true,
+        coatMat: P.akatsukiCoat,
+        sleeveMat: P.akatsukiCoat,
+        pantsMat: P.akatsukiCoat,
+        hairMat: P.uchihaHair,
+        hairStyle: "uchiha",
+        rasenganScale: 1.0
+      }),
+    bN: (THREE, P) =>
+      buildShinobiPiece(THREE, P, {
+        isWhite: false,
+        baseRadius: 0.33,
+        isCloak: true,
+        akatsukiClouds: true,
+        hasSword: true,
+        coatMat: P.akatsukiCoat,
+        sleeveMat: P.akatsukiCoat,
+        pantsMat: P.akatsukiCoat,
+        hairMat: P.uchihaHair,
+        hairStyle: "uchiha",
+        eyeMat: P.sharinganGlow,
+        rasenganScale: 1.1
+      }),
+    bR: buildAkatsukiTower,
+    bP: (THREE, P) =>
+      buildShinobiPiece(THREE, P, {
+        isWhite: false,
+        baseRadius: 0.30,
+        isCloak: true,
+        akatsukiClouds: true,
+        kasaHat: true,
+        coatMat: P.akatsukiCoat,
+        sleeveMat: P.akatsukiCoat,
+        pantsMat: P.akatsukiCoat,
+        hairMat: P.uchihaHair,
+        hairStyle: "uchiha",
+        eyeMat: P.eyeDark,
+        rasenganScale: 0.92
+      })
+  };
+
   const BUILDERS = {
     wK: buildLionCub,
     wQ: buildBunnySorceress,
@@ -831,23 +1325,25 @@
   let cachedPaletteThree = null;
   const templateCache = new Map();
 
-  function buildTemplate(THREE, key) {
-    if (templateCache.has(key)) return templateCache.get(key);
+  function buildTemplate(THREE, key, theme = "sculpted") {
+    const cacheKey = `${theme}:${key}`;
+    if (templateCache.has(cacheKey)) return templateCache.get(cacheKey);
     if (!cachedPalette || cachedPaletteThree !== THREE) {
       cachedPalette = createPalette(THREE);
       cachedPaletteThree = THREE;
       templateCache.clear();
     }
-    const builder = BUILDERS[key];
+    const table = theme === "naruto" ? NARUTO_BUILDERS : BUILDERS;
+    const builder = table[key];
     if (!builder) return null;
     const meshGroup = builder(THREE, cachedPalette);
-    templateCache.set(key, meshGroup);
+    templateCache.set(cacheKey, meshGroup);
     return meshGroup;
   }
 
   window.ChessPieces3D = {
-    createPiece: (THREE, key) => {
-      const tpl = buildTemplate(THREE, key);
+    createPiece: (THREE, key, theme = "sculpted") => {
+      const tpl = buildTemplate(THREE, key, theme);
       return tpl ? tpl.clone(true) : new THREE.Group();
     }
   };

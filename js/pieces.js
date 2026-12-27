@@ -175,6 +175,23 @@
   };
 
   const CUSTOM_PACKS = {
+    naruto: {
+      dir: "assets/pieces/naruto/heroes",
+      labels: {
+        wK: "Naruto Uzumaki (Raja)",
+        wQ: "Sasuke Uchiha (Ratu)",
+        wR: "Might Guy / Gaara (Benteng)",
+        wB: "Kakashi / Sakura (Gajah)",
+        wN: "Minato / Rock Lee (Kuda)",
+        wP: "Tim Konoha (Pion)",
+        bK: "Pain Akatsuki (Raja)",
+        bQ: "Itachi Uchiha (Ratu)",
+        bR: "Kakuzu / Hidan (Benteng)",
+        bB: "Obito / Konan (Gajah)",
+        bN: "Kisame / Deidara (Kuda)",
+        bP: "Akatsuki & Sekutu (Pion)"
+      }
+    },
     gibran: {
       dir: "assets/pieces/gibran",
       labels: {
@@ -298,11 +315,19 @@
     const mirror = natural !== "center" && desired !== "center" && natural !== desired;
 
     const labelMap = customPack ? customPack.labels : FANTASY_LABELS;
-    const label = labelMap[key] || key;
+    let label = labelMap[key] || key;
     const mirrorClass = mirror ? " mirror-x" : "";
     const propsHtml = !customPack && opts.withProps ? (PROP_OVERLAYS[key] || "") : "";
     const spriteBase = customPack ? customPack.dir : "assets/pieces";
-    const imgSrc = `${spriteBase}/${key}.png?v=3d17`;
+    let fileKey = key;
+    if (currentTheme === "naruto") {
+      const heroId = opts.heroId || DEFAULT_NARUTO_HERO_BY_KEY[key] || "naruto";
+      fileKey = heroId;
+      const hObj = NARUTO_HERO_BY_ID[heroId];
+      if (hObj) label = `${hObj.name} (${hObj.jutsuId})`;
+    }
+    const ver = currentTheme === "naruto" ? "v=3d66" : "v=3d17";
+    const imgSrc = `${spriteBase}/${fileKey}.png?${ver}`;
 
     return `
       <div class="piece-sprite-stage${mirrorClass}">
@@ -311,6 +336,114 @@
       </div>
     `;
   }
+
+  // ---------- 32 Unique Naruto vs Akatsuki Roster & Signature Jutsu Registry ----------
+  const NARUTO_HEROES = [
+    // White Side — Konoha Allies (16 completely unique characters)
+    { id: "naruto", startSq: "e1", pieceKey: "wK", name: "Naruto Uzumaki", jutsuId: "Oodama Rasengan", jutsuEn: "Oodama Rasengan", jutsuType: "rasengan", coreHex: 0xe0f2fe, mainHex: 0x38bdf8, ringHex: 0x7dd3fc, scale: 1.25 },
+    { id: "sasuke", startSq: "d1", pieceKey: "wQ", name: "Sasuke Uchiha", jutsuId: "Chidori Petir", jutsuEn: "Chidori Lightning", jutsuType: "lightning", coreHex: 0xede9fe, mainHex: 0x6366f1, ringHex: 0x38bdf8, scale: 1.2 },
+    { id: "kakashi", startSq: "c1", pieceKey: "wB", name: "Kakashi Hatake", jutsuId: "Raikiri Petir Biru", jutsuEn: "Lightning Blade Raikiri", jutsuType: "lightning", coreHex: 0xe0f2fe, mainHex: 0x0ea5e9, ringHex: 0x93c5fd, scale: 1.05 },
+    { id: "sakura", startSq: "f1", pieceKey: "wB", name: "Sakura Haruno", jutsuId: "Ouka Shou Sakura", jutsuEn: "Cherry Blossom Impact", jutsuType: "blossom", coreHex: 0xfce7f3, mainHex: 0xf43f5e, ringHex: 0xfb7185, scale: 1.05 },
+    { id: "minato", startSq: "b1", pieceKey: "wN", name: "Minato Namikaze", jutsuId: "Kilat Kuning Hiraishin", jutsuEn: "Flying Raijin Flash", jutsuType: "blades", coreHex: 0xfef9c3, mainHex: 0xfacc15, ringHex: 0xfde047, scale: 1.08 },
+    { id: "rocklee", startSq: "g1", pieceKey: "wN", name: "Rock Lee", jutsuId: "Gerbang Delapan (Hijau)", jutsuEn: "Eight Gates Leaf Hurricane", jutsuType: "gates", coreHex: 0xdcfce7, mainHex: 0x22c55e, ringHex: 0x4ade80, scale: 1.05 },
+    { id: "mightguy", startSq: "a1", pieceKey: "wR", name: "Might Guy", jutsuId: "Hirudora / Night Guy", jutsuEn: "Hirudora Tiger Aura", jutsuType: "gates", coreHex: 0xfee2e2, mainHex: 0xef4444, ringHex: 0x34d399, scale: 1.15 },
+    { id: "gaara", startSq: "h1", pieceKey: "wR", name: "Gaara", jutsuId: "Sabaku Kyuu (Pasir)", jutsuEn: "Sand Coffin Vortex", jutsuType: "sand", coreHex: 0xfef3c7, mainHex: 0xd97706, ringHex: 0xfbbf24, scale: 1.1 },
+    { id: "hinata", startSq: "a2", pieceKey: "wP", name: "Hinata Hyuga", jutsuId: "Tinju Singa Kembar", jutsuEn: "Twin Lion Fists", jutsuType: "byakugan", coreHex: 0xe0e7ff, mainHex: 0x818cf8, ringHex: 0x60a5fa, scale: 0.95 },
+    { id: "shikamaru", startSq: "b2", pieceKey: "wP", name: "Shikamaru Nara", jutsuId: "Kage Mane (Bayangan)", jutsuEn: "Shadow Possession", jutsuType: "shadow", coreHex: 0xc7d2fe, mainHex: 0x312e81, ringHex: 0x6366f1, scale: 0.95 },
+    { id: "neji", startSq: "c2", pieceKey: "wP", name: "Neji Hyuga", jutsuId: "Byakugan Kaiten", jutsuEn: "8 Trigrams Rotation", jutsuType: "byakugan", coreHex: 0xf0f9ff, mainHex: 0x38bdf8, ringHex: 0xe2e8f0, scale: 0.98 },
+    { id: "ino", startSq: "d2", pieceKey: "wP", name: "Ino Yamanaka", jutsuId: "Shintenshin Bunga", jutsuEn: "Mind Transfer Blossom", jutsuType: "blossom", coreHex: 0xf5d0fe, mainHex: 0xd946ef, ringHex: 0xf0abfc, scale: 0.95 },
+    { id: "jiraiya", startSq: "e2", pieceKey: "wP", name: "Jiraiya", jutsuId: "Rasengan Api Katak", jutsuEn: "Sage Flame Rasengan", jutsuType: "rasengan", coreHex: 0xffedd5, mainHex: 0x0ea5e9, ringHex: 0xf97316, scale: 1.05 },
+    { id: "tsunade", startSq: "f2", pieceKey: "wP", name: "Tsunade", jutsuId: "Pukulan Byakugou", jutsuEn: "Hundred Healings Smash", jutsuType: "blossom", coreHex: 0xd1fae5, mainHex: 0x10b981, ringHex: 0xfacc15, scale: 1.0 },
+    { id: "kiba", startSq: "g2", pieceKey: "wP", name: "Kiba & Akamaru", jutsuId: "Gatsuga (Taring Angin)", jutsuEn: "Fang Over Fang", jutsuType: "fang", coreHex: 0xf8fafc, mainHex: 0x94a3b8, ringHex: 0x38bdf8, scale: 0.96 },
+    { id: "tenten", startSq: "h2", pieceKey: "wP", name: "Tenten", jutsuId: "Gulungan Senjata Naga", jutsuEn: "Twin Rising Weapons", jutsuType: "blades", coreHex: 0xfef3c7, mainHex: 0xf59e0b, ringHex: 0xf472b6, scale: 0.95 },
+
+    // Black Side — Akatsuki & Allies (16 completely unique characters)
+    { id: "pain", startSq: "e8", pieceKey: "bK", name: "Pain (Nagato)", jutsuId: "Shinra Tensei", jutsuEn: "Almighty Push", jutsuType: "gravity", coreHex: 0xf3e8ff, mainHex: 0x9333ea, ringHex: 0xc084fc, scale: 1.25 },
+    { id: "itachi", startSq: "d8", pieceKey: "bQ", name: "Itachi Uchiha", jutsuId: "Amaterasu Api Hitam", jutsuEn: "Amaterasu Black Flames", jutsuType: "amaterasu", coreHex: 0x1f2937, mainHex: 0xdc2626, ringHex: 0xf87171, scale: 1.2 },
+    { id: "obito", startSq: "c8", pieceKey: "bB", name: "Obito (Tobi)", jutsuId: "Pusaran Kamui", jutsuEn: "Kamui Space Vortex", jutsuType: "kamui", coreHex: 0xffedd5, mainHex: 0xf97316, ringHex: 0xef4444, scale: 1.05 },
+    { id: "konan", startSq: "f8", pieceKey: "bB", name: "Konan", jutsuId: "Badai Kertas Malaikat", jutsuEn: "Paper Angel Blizzard", jutsuType: "blades", coreHex: 0xf8fafc, mainHex: 0x94a3b8, ringHex: 0xbae6fd, scale: 1.05 },
+    { id: "kisame", startSq: "b8", pieceKey: "bN", name: "Kisame Hoshigaki", jutsuId: "Suiton Hiu Raksasa", jutsuEn: "Water Shark Bomb", jutsuType: "water", coreHex: 0xdbeafe, mainHex: 0x2563eb, ringHex: 0x38bdf8, scale: 1.1 },
+    { id: "deidara", startSq: "g8", pieceKey: "bN", name: "Deidara", jutsuId: "Ledakan Tanah Liat C3", jutsuEn: "C3 Clay Explosion", jutsuType: "explosion", coreHex: 0xfef3c7, mainHex: 0xf97316, ringHex: 0xfacc15, scale: 1.05 },
+    { id: "kakuzu", startSq: "a8", pieceKey: "bR", name: "Kakuzu", jutsuId: "Benang Elemen Topeng", jutsuEn: "Earth Grudge Masks", jutsuType: "blood", coreHex: 0xfee2e2, mainHex: 0x991b1b, ringHex: 0xf59e0b, scale: 1.1 },
+    { id: "hidan", startSq: "h8", pieceKey: "bR", name: "Hidan", jutsuId: "Sabit Segel Jashin", jutsuEn: "Jashin Blood Ritual", jutsuType: "blood", coreHex: 0xfecdd3, mainHex: 0xe11d48, ringHex: 0xbe123c, scale: 1.1 },
+    { id: "sasori", startSq: "a7", pieceKey: "bP", name: "Sasori", jutsuId: "Pasir Besi & Benang", jutsuEn: "Iron Sand Puppet Threads", jutsuType: "sand", coreHex: 0xf3e8ff, mainHex: 0x7e22ce, ringHex: 0xef4444, scale: 0.96 },
+    { id: "zetsu", startSq: "b7", pieceKey: "bP", name: "Zetsu", jutsuId: "Spora Hutan Mayfly", jutsuEn: "Mayfly Wood Spore", jutsuType: "gates", coreHex: 0xdcfce7, mainHex: 0x15803d, ringHex: 0x4ade80, scale: 0.96 },
+    { id: "madara", startSq: "c7", pieceKey: "bP", name: "Madara Uchiha", jutsuId: "Susanoo & Meteor", jutsuEn: "Susanoo Tengai Shinsei", jutsuType: "susanoo", coreHex: 0xede9fe, mainHex: 0x6d28d9, ringHex: 0xc084fc, scale: 1.12 },
+    { id: "orochimaru", startSq: "d7", pieceKey: "bP", name: "Orochimaru", jutsuId: "Jutsu Ular Bayangan", jutsuEn: "Hidden Shadow Snakes", jutsuType: "shadow", coreHex: 0xf3e8ff, mainHex: 0x7e22ce, ringHex: 0xa855f7, scale: 0.96 },
+    { id: "kabuto", startSq: "e7", pieceKey: "bP", name: "Kabuto (Sage)", jutsuId: "Amukan Naga Putih", jutsuEn: "Dragon Sage White Rage", jutsuType: "gravity", coreHex: 0xfaf5ff, mainHex: 0xa855f7, ringHex: 0xe2e8f0, scale: 0.98 },
+    { id: "suigetsu", startSq: "f7", pieceKey: "bP", name: "Suigetsu Hozuki", jutsuId: "Gelombang Air Suika", jutsuEn: "Hydrification Wave", jutsuType: "water", coreHex: 0xcffafe, mainHex: 0x06b6d4, ringHex: 0x38bdf8, scale: 0.96 },
+    { id: "jugo", startSq: "g7", pieceKey: "bP", name: "Jugo", jutsuId: "Meriam Segel Kutukan", jutsuEn: "Curse Mark Jet Blast", jutsuType: "explosion", coreHex: 0xffedd5, mainHex: 0xea580c, ringHex: 0xdc2626, scale: 0.98 },
+    { id: "kimimaro", startSq: "h7", pieceKey: "bP", name: "Kimimaro", jutsuId: "Tarian Tombak Tulang", jutsuEn: "Bracken Bone Lance", jutsuType: "blades", coreHex: 0xf8fafc, mainHex: 0xcbd5e1, ringHex: 0xa855f7, scale: 0.98 }
+  ];
+
+  const NARUTO_HERO_BY_ID = {};
+  const INITIAL_HERO_BY_SQ = {};
+  const DEFAULT_NARUTO_HERO_BY_KEY = {};
+  NARUTO_HEROES.forEach((h) => {
+    NARUTO_HERO_BY_ID[h.id] = h;
+    INITIAL_HERO_BY_SQ[h.startSq] = h.id;
+    if (!DEFAULT_NARUTO_HERO_BY_KEY[h.pieceKey]) {
+      DEFAULT_NARUTO_HERO_BY_KEY[h.pieceKey] = h.id;
+    }
+  });
+
+  function computeHeroState(chess) {
+    const sqToHero = { ...INITIAL_HERO_BY_SQ };
+    const captured = [];
+    if (!chess || typeof chess.history !== "function") {
+      return { sqToHero, captured };
+    }
+    const hist = chess.history({ verbose: true });
+    for (let i = 0; i < hist.length; i++) {
+      const m = hist[i];
+      if (!m || !m.from || !m.to) continue;
+      const fallbackKey = `${m.color}${String(m.piece || "p").toUpperCase()}`;
+      const moverHero = sqToHero[m.from] || DEFAULT_NARUTO_HERO_BY_KEY[fallbackKey] || "naruto";
+
+      if (m.flags && m.flags.includes("e")) {
+        const epSq = `${m.to[0]}${m.from[1]}`;
+        const capId = sqToHero[epSq] || DEFAULT_NARUTO_HERO_BY_KEY[`${m.color === "w" ? "b" : "w"}P`];
+        if (capId) captured.push({ color: m.color === "w" ? "b" : "w", heroId: capId, type: "p" });
+        delete sqToHero[epSq];
+      } else if (m.captured) {
+        const capFallback = `${m.color === "w" ? "b" : "w"}${String(m.captured).toUpperCase()}`;
+        const capId = sqToHero[m.to] || DEFAULT_NARUTO_HERO_BY_KEY[capFallback];
+        if (capId) captured.push({ color: m.color === "w" ? "b" : "w", heroId: capId, type: m.captured });
+      }
+
+      delete sqToHero[m.from];
+      sqToHero[m.to] = moverHero;
+
+      if (m.flags && (m.flags.includes("k") || m.flags.includes("q"))) {
+        const rank = m.color === "w" ? "1" : "8";
+        if (m.flags.includes("k")) {
+          const rk = sqToHero[`h${rank}`];
+          if (rk) {
+            delete sqToHero[`h${rank}`];
+            sqToHero[`f${rank}`] = rk;
+          }
+        } else {
+          const rk = sqToHero[`a${rank}`];
+          if (rk) {
+            delete sqToHero[`a${rank}`];
+            sqToHero[`d${rank}`] = rk;
+          }
+        }
+      }
+    }
+    return { sqToHero, captured };
+  }
+
+  window.NarutoRoster = Object.freeze({
+    HEROES: NARUTO_HEROES,
+    BY_ID: NARUTO_HERO_BY_ID,
+    INITIAL_BY_SQ: INITIAL_HERO_BY_SQ,
+    DEFAULT_BY_KEY: DEFAULT_NARUTO_HERO_BY_KEY,
+    getHero: (id) => NARUTO_HERO_BY_ID[id] || null,
+    getHeroIdForPiece: (sq, pieceKey, sqToHeroMap) =>
+      (sqToHeroMap && sqToHeroMap[sq]) || DEFAULT_NARUTO_HERO_BY_KEY[pieceKey] || "naruto",
+    computeHeroState
+  });
 
   const ROLE_LABELS = {
     k: "RAJA",

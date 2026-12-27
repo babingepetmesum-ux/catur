@@ -96,6 +96,9 @@
   let modelRevision = 0;
   let lastBoardStateKey = "";
   let lastRoleMarkerKey = "";
+  let activeSelectedSquare = null;
+  let hoveredSquare = null;
+  let lastHoverRayAt = 0;
 
   // Pointer drag vs click tracking & reusable math scratch objects
   let pointerDownPos = { x: 0, y: 0 };
@@ -108,6 +111,14 @@
 
   const EMPTY_PARTS = Object.freeze({
     head: null,
+    torso: null,
+    armL: null,
+    armR: null,
+    rasengan: null,
+    rasenganRing1: null,
+    rasenganRing2: null,
+    shurikenBlades: null,
+    chidori: null,
     wingL: null,
     wingR: null,
     wpn: null,
@@ -126,6 +137,14 @@
     if (!visual || (kind !== "sculpted3d" && kind !== "glb")) return EMPTY_PARTS;
     return {
       head: visual.getObjectByName("headGroup") || null,
+      torso: visual.getObjectByName("torsoGroup") || null,
+      armL: visual.getObjectByName("armL") || null,
+      armR: visual.getObjectByName("armR") || null,
+      rasengan: visual.getObjectByName("rasenganGroup") || null,
+      rasenganRing1: visual.getObjectByName("rasenganRing1") || null,
+      rasenganRing2: visual.getObjectByName("rasenganRing2") || null,
+      shurikenBlades: visual.getObjectByName("shurikenBlades") || null,
+      chidori: visual.getObjectByName("chidoriGroup") || null,
       wingL: visual.getObjectByName("wingL") || null,
       wingR: visual.getObjectByName("wingR") || null,
       wpn: visual.getObjectByName("weaponGroup") || null,
@@ -677,15 +696,35 @@
     return promise;
   }
 
-  const CUSTOM_RELIEF_THEMES = new Set(["gibran", "satpam", "beladiri", "kerajaan", "religisains", "elfdevil"]);
+  const CUSTOM_RELIEF_THEMES = new Set(["naruto", "gibran", "satpam", "beladiri", "kerajaan", "religisains", "elfdevil"]);
+
+  function getPieceMeta(key, theme = "fantasy") {
+    if (theme === "naruto" && window.NarutoRoster && typeof window.NarutoRoster.getHero === "function") {
+      const hero = window.NarutoRoster.getHero(key);
+      if (hero) {
+        return {
+          isWhite: hero.pieceKey[0] === "w",
+          type: hero.pieceKey[1].toLowerCase(),
+          hero
+        };
+      }
+    }
+    const safeKey = String(key || "wP");
+    return {
+      isWhite: safeKey[0] === "w",
+      type: (safeKey[1] || "P").toLowerCase(),
+      hero: null
+    };
+  }
 
   function buildPhotoReliefFromImage(img, cacheKey, pieceKey, viewName, theme = "fantasy") {
     if (reliefTemplateCache.has(cacheKey)) {
       return reliefTemplateCache.get(cacheKey);
     }
     const isArtToyPack = CUSTOM_RELIEF_THEMES.has(theme);
-    const type = pieceKey[1].toLowerCase();
-    const isWhite = pieceKey[0] === "w";
+    const meta = getPieceMeta(pieceKey, theme);
+    const type = meta.type;
+    const isWhite = meta.isWhite;
     const rawW = img.naturalWidth || img.width || 64;
     const rawH = img.naturalHeight || img.height || 64;
     const scaleUp = rawW < 110 ? 2 : 1;
@@ -1044,6 +1083,9 @@
   ];
 
   function getViewImageUrl(pieceKey, viewName, theme = "fantasy") {
+    if (theme === "naruto") {
+      return `assets/pieces/naruto/heroes/views/${pieceKey}_${viewName}.png?v=3d66`;
+    }
     if (CUSTOM_RELIEF_THEMES.has(theme)) {
       return `assets/pieces/${theme}/views/${pieceKey}_${viewName}.png?v=3d17`;
     }
@@ -1116,8 +1158,12 @@
   function preloadAllReliefModels(theme = "fantasy") {
     const reliefTheme = CUSTOM_RELIEF_THEMES.has(theme) ? theme : "fantasy";
     touchReliefThemeLru(reliefTheme);
-    PIECE_KEYS.forEach((pieceKey) => {
-      RELIEF_VIEW_NAMES.forEach((viewName) => {
+    const keysToLoad =
+      reliefTheme === "naruto" && window.NarutoRoster && Array.isArray(window.NarutoRoster.HEROES)
+        ? window.NarutoRoster.HEROES.map((h) => h.id)
+        : PIECE_KEYS;
+    RELIEF_VIEW_NAMES.forEach((viewName) => {
+      keysToLoad.forEach((pieceKey) => {
         const cacheKey = `${reliefTheme}:${pieceKey}_${viewName}`;
         if (reliefLoadStarted.has(cacheKey)) return;
         reliefLoadStarted.add(cacheKey);
@@ -1318,9 +1364,10 @@
 
     if (!anyLoaded) {
       const res = getSharedResources();
+      const { isWhite } = getPieceMeta(key, reliefTheme);
       const ring = new THREE.Mesh(
         res.fallbackRingGeo,
-        key[0] === "w" ? res.fallbackMatW : res.fallbackMatB
+        isWhite ? res.fallbackMatW : res.fallbackMatB
       );
       ring.position.y = 0.07;
       wrap.add(ring);
@@ -1329,9 +1376,9 @@
     return { visual: wrap, viewChildren, isMultiView: anyLoaded };
   }
 
-  function buildFantasySculpted3D(key) {
+  function buildFantasySculpted3D(key, theme = "sculpted") {
     if (window.ChessPieces3D && window.ChessPieces3D.createPiece) {
-      return window.ChessPieces3D.createPiece(THREE, key);
+      return window.ChessPieces3D.createPiece(THREE, key, theme);
     }
     return buildClassicStauntonTemplate(key).clone(true);
   }
@@ -1347,6 +1394,16 @@
       };
     }
 
+    if (theme === "sculpted") {
+      return {
+        visual: buildFantasySculpted3D(key, theme),
+        isGlb: false,
+        isMultiView: false,
+        viewChildren: null,
+        kind: "sculpted3d"
+      };
+    }
+
     if (!CUSTOM_RELIEF_THEMES.has(theme)) {
       const glbTpl = glbTemplateCache.get(key);
       if (glbTpl) {
@@ -1358,16 +1415,6 @@
           kind: "glb"
         };
       }
-    }
-
-    if (theme === "sculpted") {
-      return {
-        visual: buildFantasySculpted3D(key),
-        isGlb: false,
-        isMultiView: false,
-        viewChildren: null,
-        kind: "sculpted3d"
-      };
     }
 
     const mv = buildFantasyMultiViewRelief3D(key, theme);
@@ -1458,10 +1505,16 @@
     });
   }
 
-  function spawnCaptureKnockback(piece, atSq, theme, delay = 0.16) {
+  function spawnCaptureKnockback(piece, atSq, theme, delay = 0.16, capturedHeroId = null) {
     if (!piece || typeof piece.type !== "string" || !piece.color) return;
-    const key = `${piece.color}${piece.type.toUpperCase()}`;
-    const built = instantiatePieceVisual(key, theme);
+    const baseKey = `${piece.color}${piece.type.toUpperCase()}`;
+    const assetKey =
+      theme === "naruto" && capturedHeroId
+        ? capturedHeroId
+        : theme === "naruto" && window.NarutoRoster
+        ? window.NarutoRoster.getHeroIdForPiece(atSq, baseKey, null)
+        : baseKey;
+    const built = instantiatePieceVisual(assetKey, theme);
     const pos = squareToWorld(atSq);
     const pRoot = new THREE.Group();
     pRoot.position.set(pos.x, 0, pos.z);
@@ -1485,6 +1538,472 @@
     });
   }
 
+  let jutsuGeoShared = null;
+  function getJutsuSharedGeos() {
+    if (!jutsuGeoShared) {
+      jutsuGeoShared = {
+        core: new THREE.SphereGeometry(0.14, 16, 12),
+        shell: new THREE.SphereGeometry(0.21, 16, 12),
+        ring: new THREE.TorusGeometry(0.26, 0.022, 8, 28),
+        wideRing: new THREE.TorusGeometry(0.46, 0.024, 8, 36),
+        floorRing: new THREE.RingGeometry(0.36, 0.44, 32),
+        floorDisc: new THREE.RingGeometry(0.18, 0.24, 16),
+        boltRod: new THREE.BoxGeometry(0.026, 0.30, 0.026),
+        blade: new THREE.OctahedronGeometry(0.095, 0),
+        kunaiBody: new THREE.ConeGeometry(0.045, 0.24, 4),
+        shard: new THREE.ConeGeometry(0.068, 0.38, 5),
+        tallFlame: new THREE.ConeGeometry(0.11, 0.62, 6),
+        cyclone: new THREE.CylinderGeometry(0.48, 0.22, 0.96, 14, 1, true),
+        auraShell: new THREE.CylinderGeometry(0.42, 0.34, 1.08, 12, 1, true),
+        petal: new THREE.BoxGeometry(0.11, 0.015, 0.075),
+        crystal: new THREE.DodecahedronGeometry(0.088, 0),
+        ribArc: new THREE.TorusGeometry(0.46, 0.036, 8, 18, Math.PI * 1.15),
+        shadowBar: new THREE.BoxGeometry(0.07, 0.025, 0.56),
+        rodBlack: new THREE.CylinderGeometry(0.018, 0.018, 0.62, 6)
+      };
+    }
+    return jutsuGeoShared;
+  }
+
+  function buildJaggedBolt(geos, mainMat, coreMat, lenScale = 1) {
+    const bolt = new THREE.Group();
+    const s1 = new THREE.Mesh(geos.boltRod, coreMat);
+    s1.position.set(0, 0.13 * lenScale, 0);
+    s1.rotation.z = 0.36;
+    const s2 = new THREE.Mesh(geos.boltRod, mainMat);
+    s2.position.set(-0.07 * lenScale, 0.34 * lenScale, 0.02);
+    s2.rotation.z = -0.52;
+    s2.scale.set(0.85, 0.9, 0.85);
+    const s3 = new THREE.Mesh(geos.shard, mainMat);
+    s3.position.set(0.03 * lenScale, 0.55 * lenScale, 0);
+    s3.rotation.z = 0.28;
+    s3.scale.set(0.45, 0.72, 0.45);
+    bolt.add(s1, s2, s3);
+    return bolt;
+  }
+
+  function createHeroJutsuOrb(heroCfg, isWhiteFallback = true, typeFallback = "p") {
+    const geos = getJutsuSharedGeos();
+    const heroId = heroCfg ? heroCfg.id : "";
+    const jutsuType = (heroCfg && heroCfg.jutsuType) || (isWhiteFallback ? "rasengan" : "lightning");
+    const coreHex = heroCfg ? heroCfg.coreHex : (isWhiteFallback ? 0xe0f2fe : 0xfda4af);
+    const mainHex = heroCfg ? heroCfg.mainHex : (isWhiteFallback ? 0x38bdf8 : 0xa855f7);
+    const ringHex = heroCfg ? heroCfg.ringHex : (isWhiteFallback ? 0x7dd3fc : 0xc084fc);
+    const heroScale = heroCfg && heroCfg.scale
+      ? heroCfg.scale
+      : (typeFallback === "k" ? 1.22 : typeFallback === "q" ? 1.15 : 0.98);
+
+    const mkMat = (color, opacity = 0.92, wire = false, doubleSide = false) =>
+      new THREE.MeshBasicMaterial({
+        color,
+        transparent: true,
+        opacity,
+        wireframe: wire,
+        depthWrite: opacity >= 0.85,
+        side: doubleSide ? THREE.DoubleSide : THREE.FrontSide
+      });
+
+    const grp = new THREE.Group();
+    const isWhiteHero = heroCfg ? heroCfg.pieceKey[0] === "w" : isWhiteFallback;
+    const fwdSign = isWhiteHero ? -1 : 1;
+    const coreMat = mkMat(coreHex, 0.96, false, true);
+    const mainMat = mkMat(mainHex, 0.88, false, true);
+    const ringMat = mkMat(ringHex, 0.84, false, true);
+    const obsidianMat = mkMat(0x0b0b12, 0.96, false, true);
+
+    const animParts = {
+      spinFast: [],
+      spinSlow: [],
+      risePulse: [],
+      flicker: [],
+      orbiters: new THREE.Group(),
+      flapL: null,
+      flapR: null
+    };
+    grp.add(animParts.orbiters);
+
+    let anchorMode = "hand"; // "hand" | "body" | "floor"
+
+    if (jutsuType === "rasengan") {
+      // Genuine Rasengan (Naruto / Jiraiya only!)
+      anchorMode = "hand";
+      const core = new THREE.Mesh(geos.core, coreMat);
+      const shell = new THREE.Mesh(geos.shell, mkMat(mainHex, 0.45, false, true));
+      const r1 = new THREE.Mesh(geos.ring, mainMat);
+      r1.rotation.set(Math.PI / 2.2, 0.3, 0);
+      const r2 = new THREE.Mesh(geos.ring, ringMat);
+      r2.rotation.set(-0.5, Math.PI / 2.4, 0.4);
+      grp.add(core, shell, r1, r2);
+      animParts.spinFast.push(r1, r2);
+      for (let i = 0; i < (heroId === "jiraiya" ? 6 : 4); i++) {
+        const blade = new THREE.Mesh(geos.blade, ringMat);
+        const a = (i / (heroId === "jiraiya" ? 6 : 4)) * Math.PI * 2;
+        blade.position.set(Math.cos(a) * 0.28, 0, Math.sin(a) * 0.28);
+        blade.scale.set(1.2, 0.4, 0.8);
+        animParts.orbiters.add(blade);
+      }
+      animParts.spinFast.push(animParts.orbiters);
+    } else if (jutsuType === "lightning") {
+      // Chidori / Raikiri: NO orb rings! Jagged 3D thunderbolts snapping off the palm!
+      anchorMode = "hand";
+      const sparkCore = new THREE.Mesh(geos.blade, coreMat);
+      sparkCore.scale.setScalar(0.95);
+      grp.add(sparkCore);
+      for (let i = 0; i < 8; i++) {
+        const bolt = buildJaggedBolt(geos, i % 2 === 0 ? mainMat : ringMat, coreMat, 0.72 + (i % 3) * 0.18);
+        const a = (i / 8) * Math.PI * 2;
+        bolt.rotation.y = a;
+        bolt.rotation.x = ((i % 3) - 1) * 0.75 + 0.35;
+        bolt.rotation.z = Math.cos(a * 2) * 0.9;
+        animParts.orbiters.add(bolt);
+        animParts.flicker.push(bolt);
+      }
+      animParts.spinFast.push(sparkCore);
+    } else if (jutsuType === "gates") {
+      // Eight Gates Aura (Rock Lee green tornado / Might Guy 8th Gate Crimson Dragon Vapor!)
+      anchorMode = "body";
+      const isNightGuy = heroId === "mightguy";
+      const floorAura = new THREE.Mesh(geos.floorRing, mkMat(isNightGuy ? 0xdc2626 : mainHex, 0.9, false, true));
+      floorAura.rotation.x = -Math.PI / 2;
+      floorAura.position.y = 0.035;
+      floorAura.scale.setScalar(isNightGuy ? 1.55 : 1.32);
+      grp.add(floorAura);
+
+      const cyclone = new THREE.Mesh(geos.cyclone, mkMat(mainHex, isNightGuy ? 0.42 : 0.38, true, true));
+      cyclone.position.y = 0.62;
+      cyclone.scale.set(isNightGuy ? 1.32 : 1.1, isNightGuy ? 1.25 : 1.0, isNightGuy ? 1.32 : 1.1);
+      grp.add(cyclone);
+      animParts.spinFast.push(cyclone);
+
+      const flameCount = isNightGuy ? 10 : 8;
+      for (let i = 0; i < flameCount; i++) {
+        const pillar = new THREE.Mesh(geos.tallFlame, i % 2 === 0 ? mainMat : ringMat);
+        const a = (i / flameCount) * Math.PI * 2;
+        const rad = isNightGuy ? 0.44 : 0.38;
+        pillar.position.set(Math.cos(a) * rad, 0.46 + (i % 2) * 0.14, Math.sin(a) * rad);
+        pillar.scale.set(1.0, isNightGuy ? 1.55 : 1.22, 1.0);
+        animParts.orbiters.add(pillar);
+        animParts.risePulse.push(pillar);
+      }
+      if (isNightGuy) {
+        // 8th Gate Crimson Dragon Jaw/Horn Arc surging upward around Guy
+        const dragonArc = new THREE.Mesh(geos.ribArc, mkMat(0xfef2f2, 0.85, false, true));
+        dragonArc.position.set(0, 1.18, 0);
+        dragonArc.rotation.y = Math.PI / 4;
+        dragonArc.scale.setScalar(1.15);
+        grp.add(dragonArc);
+        animParts.spinSlow.push(dragonArc);
+      }
+      animParts.spinSlow.push(animParts.orbiters);
+    } else if (jutsuType === "amaterasu") {
+      // Itachi Amaterasu: Rising Pitch-Black Jagged Hellfire Spires rimmed with Crimson glow!
+      anchorMode = "body";
+      const scorchRing = new THREE.Mesh(geos.floorRing, mkMat(0xdc2626, 0.88, false, true));
+      scorchRing.rotation.x = -Math.PI / 2;
+      scorchRing.position.y = 0.032;
+      scorchRing.scale.setScalar(1.36);
+      grp.add(scorchRing);
+      for (let i = 0; i < 10; i++) {
+        const isBlack = i % 2 === 0;
+        const fMesh = new THREE.Mesh(geos.tallFlame, isBlack ? obsidianMat : mainMat);
+        const a = (i / 10) * Math.PI * 2;
+        const rad = isBlack ? 0.34 : 0.42;
+        fMesh.position.set(Math.cos(a) * rad, 0.42 + (i % 3) * 0.1, Math.sin(a) * rad);
+        fMesh.rotation.z = -Math.cos(a) * 0.18;
+        fMesh.rotation.x = Math.sin(a) * 0.18;
+        fMesh.scale.set(isBlack ? 1.15 : 0.9, isBlack ? 1.45 : 1.15, isBlack ? 1.15 : 0.9);
+        animParts.orbiters.add(fMesh);
+        animParts.risePulse.push(fMesh);
+      }
+      animParts.spinSlow.push(animParts.orbiters);
+    } else if (jutsuType === "susanoo") {
+      // Madara Susanoo: Towering Violet Spectral Samurai Ribcage + Horns + Twin Susanoo Blades!
+      anchorMode = "body";
+      for (let i = 0; i < 4; i++) {
+        const rib = new THREE.Mesh(geos.ribArc, i % 2 === 0 ? mainMat : ringMat);
+        rib.position.y = 0.34 + i * 0.24;
+        rib.rotation.x = Math.PI / 2 - 0.18;
+        rib.rotation.z = i % 2 === 0 ? 0.2 : -0.2;
+        rib.scale.setScalar(1.0 + i * 0.08);
+        grp.add(rib);
+      }
+      const swordL = new THREE.Mesh(geos.tallFlame, ringMat);
+      swordL.position.set(-0.56, 0.85, -0.1);
+      swordL.rotation.z = -0.35;
+      swordL.scale.set(1.2, 2.0, 0.45);
+      const swordR = new THREE.Mesh(geos.tallFlame, ringMat);
+      swordR.position.set(0.56, 0.85, -0.1);
+      swordR.rotation.z = 0.35;
+      swordR.scale.set(1.2, 2.0, 0.45);
+      const hornCrown = new THREE.Mesh(geos.floorRing, coreMat);
+      hornCrown.rotation.x = Math.PI / 2;
+      hornCrown.position.y = 1.42;
+      hornCrown.scale.setScalar(0.8);
+      grp.add(swordL, swordR, hornCrown);
+      animParts.risePulse.push(swordL, swordR);
+    } else if (jutsuType === "kamui") {
+      // Obito Kamui: Vertical Space-Time Dimensional Spiral Vortex!
+      anchorMode = "body";
+      const blackHole = new THREE.Mesh(geos.floorDisc, obsidianMat);
+      blackHole.position.set(0, 0.72, fwdSign * 0.22);
+      blackHole.scale.setScalar(0.95);
+      const spiral1 = new THREE.Mesh(geos.ribArc, mainMat);
+      spiral1.position.set(0, 0.72, fwdSign * 0.24);
+      spiral1.scale.setScalar(0.95);
+      const spiral2 = new THREE.Mesh(geos.ribArc, ringMat);
+      spiral2.position.set(0, 0.72, fwdSign * 0.24);
+      spiral2.rotation.z = Math.PI;
+      spiral2.scale.setScalar(0.65);
+      grp.add(blackHole, spiral1, spiral2);
+      animParts.spinFast.push(spiral1, spiral2);
+    } else if (jutsuType === "gravity") {
+      // Pain Shinra Tensei / Kabuto Sage Rage: Levitating Chakra Rods & Orbiting Chibaku Boulders + Shock Dome!
+      anchorMode = "body";
+      const shockWave = new THREE.Mesh(geos.floorRing, mainMat);
+      shockWave.rotation.x = -Math.PI / 2;
+      shockWave.position.y = 0.04;
+      shockWave.scale.setScalar(1.45);
+      grp.add(shockWave);
+      for (let i = 0; i < 6; i++) {
+        const rock = new THREE.Mesh(geos.crystal, i % 2 === 0 ? ringMat : obsidianMat);
+        const a = (i / 6) * Math.PI * 2;
+        rock.position.set(Math.cos(a) * 0.52, 0.55 + Math.sin(i * 1.4) * 0.25, Math.sin(a) * 0.52);
+        rock.scale.setScalar(1.15);
+        animParts.orbiters.add(rock);
+      }
+      for (let i = 0; i < 5; i++) {
+        const rod = new THREE.Mesh(geos.rodBlack, obsidianMat);
+        const a = (i / 5) * Math.PI * 2;
+        rod.position.set(Math.cos(a) * 0.34, 0.92, Math.sin(a) * 0.34);
+        rod.rotation.z = Math.cos(a) * 0.45;
+        rod.rotation.x = Math.sin(a) * 0.45;
+        animParts.orbiters.add(rod);
+      }
+      animParts.spinSlow.push(animParts.orbiters);
+      animParts.risePulse.push(shockWave);
+    } else if (jutsuType === "byakugan") {
+      if (heroId === "hinata") {
+        // Hinata Twin Lion Fists: Two blazing Lion Chakra Fists on left & right hands!
+        anchorMode = "body";
+        for (const side of [-1, 1]) {
+          const fist = new THREE.Group();
+          fist.position.set(side * 0.36, 0.58, -0.22);
+          const head = new THREE.Mesh(geos.crystal, mainMat);
+          head.scale.set(1.3, 1.1, 1.65);
+          const mane = new THREE.Mesh(geos.shard, ringMat);
+          mane.rotation.x = -Math.PI / 2;
+          mane.position.z = 0.08;
+          mane.scale.set(1.35, 1.1, 1.35);
+          fist.add(head, mane);
+          grp.add(fist);
+          animParts.flicker.push(fist);
+        }
+      } else {
+        // Neji 8 Trigrams 64 Palms / Kaiten Bagua Magic Floor Circle!
+        anchorMode = "floor";
+        const outerBagua = new THREE.Mesh(geos.floorRing, mainMat);
+        outerBagua.rotation.x = -Math.PI / 2;
+        outerBagua.scale.setScalar(1.55);
+        const innerBagua = new THREE.Mesh(geos.floorDisc, coreMat);
+        innerBagua.rotation.x = -Math.PI / 2;
+        innerBagua.scale.setScalar(1.55);
+        grp.add(outerBagua, innerBagua);
+        for (let i = 0; i < 8; i++) {
+          const pillar = new THREE.Mesh(geos.boltRod, ringMat);
+          const a = (i / 8) * Math.PI * 2;
+          pillar.position.set(Math.cos(a) * 0.55, 0.25, Math.sin(a) * 0.55);
+          animParts.orbiters.add(pillar);
+        }
+        animParts.spinFast.push(animParts.orbiters);
+      }
+    } else if (jutsuType === "shadow") {
+      // Shikamaru Kage Mane / Orochimaru Shadow Snakes: Jagged black ground shadows!
+      anchorMode = "floor";
+      for (let i = 0; i < 5; i++) {
+        const tendril = new THREE.Mesh(geos.shadowBar, i === 2 ? mainMat : obsidianMat);
+        const spread = (i - 2) * 0.28;
+        tendril.position.set(Math.sin(spread) * 0.35, 0.01, fwdSign * 0.34);
+        tendril.rotation.y = (fwdSign > 0 ? Math.PI : 0) + spread;
+        tendril.scale.set(1.1, 1.0, 1.15);
+        animParts.orbiters.add(tendril);
+        animParts.risePulse.push(tendril);
+      }
+    } else if (jutsuType === "blades") {
+      anchorMode = "body";
+      if (heroId === "konan") {
+        // Konan Origami Paper Angel Wings!
+        const wL = new THREE.Group();
+        const wR = new THREE.Group();
+        for (let i = 0; i < 4; i++) {
+          const fL = new THREE.Mesh(geos.tallFlame, coreMat);
+          fL.position.set(-0.22 - i * 0.14, 0.72 + (3 - i) * 0.1, 0.16);
+          fL.rotation.z = 0.7 + i * 0.18;
+          fL.scale.set(0.95, 1.25 - i * 0.12, 0.12);
+          wL.add(fL);
+          const fR = new THREE.Mesh(geos.tallFlame, coreMat);
+          fR.position.set(0.22 + i * 0.14, 0.72 + (3 - i) * 0.1, 0.16);
+          fR.rotation.z = -0.7 - i * 0.18;
+          fR.scale.set(0.95, 1.25 - i * 0.12, 0.12);
+          wR.add(fR);
+        }
+        grp.add(wL, wR);
+        animParts.flapL = wL;
+        animParts.flapR = wR;
+      } else {
+        // Minato Flying Raijin Kunai / Kimimaro Bone Spears / Tenten Scroll Blades
+        const count = heroId === "kimimaro" ? 8 : 6;
+        for (let i = 0; i < count; i++) {
+          const kMesh = new THREE.Mesh(heroId === "kimimaro" ? geos.tallFlame : geos.kunaiBody, i % 2 === 0 ? mainMat : ringMat);
+          const a = (i / count) * Math.PI * 2;
+          kMesh.position.set(Math.cos(a) * 0.44, 0.68, Math.sin(a) * 0.44);
+          kMesh.rotation.y = -a;
+          kMesh.rotation.z = heroId === "kimimaro" ? -0.35 : Math.PI / 2;
+          kMesh.scale.setScalar(heroId === "kimimaro" ? 0.9 : 1.15);
+          animParts.orbiters.add(kMesh);
+        }
+        animParts.spinFast.push(animParts.orbiters);
+      }
+    } else if (jutsuType === "blossom") {
+      // Sakura / Ino / Tsunade: Swirling 5-petal Cherry Blossom Tornado around hero!
+      anchorMode = "body";
+      for (let i = 0; i < 12; i++) {
+        const ptl = new THREE.Mesh(geos.petal, i % 2 === 0 ? mainMat : ringMat);
+        const a = (i / 12) * Math.PI * 2;
+        const rad = 0.36 + (i % 3) * 0.08;
+        ptl.position.set(Math.cos(a) * rad, 0.32 + (i % 4) * 0.22, Math.sin(a) * rad);
+        ptl.rotation.set(a * 0.6, a, 0.4);
+        animParts.orbiters.add(ptl);
+        animParts.risePulse.push(ptl);
+      }
+      animParts.spinSlow.push(animParts.orbiters);
+    } else if (jutsuType === "sand" || jutsuType === "water") {
+      // Gaara Sand Waves / Sasori Iron Sand / Kisame & Suigetsu Water Shark Waves!
+      anchorMode = "body";
+      const waveCount = 6;
+      for (let i = 0; i < waveCount; i++) {
+        const wArc = new THREE.Mesh(geos.tallFlame, i % 2 === 0 ? mainMat : ringMat);
+        const a = (i / waveCount) * Math.PI * 2;
+        wArc.position.set(Math.cos(a) * 0.44, 0.48, Math.sin(a) * 0.44);
+        wArc.rotation.z = Math.cos(a) * 0.42;
+        wArc.rotation.x = Math.sin(a) * 0.42;
+        wArc.scale.set(1.35, 1.3, 0.75);
+        animParts.orbiters.add(wArc);
+      }
+      const waveRing = new THREE.Mesh(geos.wideRing, mkMat(mainHex, 0.55, false, true));
+      waveRing.rotation.x = Math.PI / 2;
+      waveRing.position.y = 0.36;
+      grp.add(waveRing);
+      animParts.spinFast.push(animParts.orbiters);
+    } else if (jutsuType === "blood") {
+      // Hidan Jashin Circle + Crimson Scythe / Kakuzu Masked Tentacles!
+      anchorMode = heroId === "hidan" ? "floor" : "body";
+      if (heroId === "hidan") {
+        const jCircle = new THREE.Mesh(geos.floorRing, mainMat);
+        jCircle.rotation.x = -Math.PI / 2;
+        jCircle.scale.setScalar(1.45);
+        const scythe = new THREE.Mesh(geos.ribArc, ringMat);
+        scythe.position.set(0.38, 0.92, 0);
+        scythe.rotation.y = Math.PI / 2;
+        scythe.scale.setScalar(0.8);
+        grp.add(jCircle, scythe);
+        animParts.spinSlow.push(scythe);
+      } else {
+        for (let i = 0; i < 4; i++) {
+          const mask = new THREE.Mesh(geos.crystal, i % 2 === 0 ? mainMat : ringMat);
+          const a = (i / 4) * Math.PI * 2;
+          mask.position.set(Math.cos(a) * 0.42, 0.78 + (i % 2) * 0.2, Math.sin(a) * 0.42);
+          animParts.orbiters.add(mask);
+        }
+        animParts.spinSlow.push(animParts.orbiters);
+      }
+    } else if (jutsuType === "explosion") {
+      // Deidara C3 Clay Bomb / Jugo Curse Mark Pistons
+      anchorMode = "hand";
+      const clayBomb = new THREE.Mesh(geos.crystal, coreMat);
+      clayBomb.scale.set(1.2, 0.9, 1.4);
+      const fuse = new THREE.Mesh(geos.shard, mainMat);
+      fuse.position.y = 0.16;
+      fuse.scale.setScalar(0.7);
+      grp.add(clayBomb, fuse);
+      animParts.flicker.push(clayBomb);
+      animParts.risePulse.push(fuse);
+    } else {
+      // fang (Kiba & Akamaru Gatsuga): Twin Horizontal Spiral Tornado Drills!
+      anchorMode = "hand";
+      for (const side of [-0.14, 0.14]) {
+        const drill = new THREE.Mesh(geos.tallFlame, ringMat);
+        drill.position.set(side, 0, 0);
+        drill.rotation.x = fwdSign * (Math.PI / 2);
+        drill.scale.set(0.9, 1.15, 0.9);
+        grp.add(drill);
+        animParts.spinFast.push(drill);
+      }
+    }
+
+    grp.visible = false;
+    grp.userData = {
+      animParts,
+      anchorMode,
+      jutsuType,
+      heroId,
+      heroScale,
+      coreHex,
+      mainHex,
+      ringHex
+    };
+    return grp;
+  }
+
+  function animateHeroJutsuOrb(orb, dt, t = 0) {
+    if (!orb) return;
+    const ud = orb.userData || {};
+    const ap = ud.animParts;
+    if (!ap) return;
+
+    // Reset root tilt for upright/floor effects so only proper internal subparts animate
+    if (ud.anchorMode !== "hand") {
+      orb.rotation.x = 0;
+      orb.rotation.z = 0;
+    }
+
+    for (let i = 0; i < ap.spinFast.length; i++) {
+      const m = ap.spinFast[i];
+      if (ud.jutsuType === "kamui") {
+        m.rotation.z -= dt * 16;
+      } else if (ud.jutsuType === "rasengan") {
+        m.rotation.x += dt * 28;
+        m.rotation.y += dt * 24;
+      } else if (ud.jutsuType === "fang") {
+        m.rotation.y += dt * 36;
+      } else {
+        m.rotation.y += dt * 18;
+      }
+    }
+    for (let i = 0; i < ap.spinSlow.length; i++) {
+      ap.spinSlow[i].rotation.y += dt * 5.2;
+    }
+    for (let i = 0; i < ap.risePulse.length; i++) {
+      const m = ap.risePulse[i];
+      const baseScale = m.userData._sy || (m.userData._sy = m.scale.y);
+      m.scale.y = baseScale * (0.86 + Math.sin(t * 15 + i * 1.1) * 0.24);
+    }
+    for (let i = 0; i < ap.flicker.length; i++) {
+      const m = ap.flicker[i];
+      if (ud.jutsuType === "lightning") {
+        m.visible = Math.sin(t * 54 + i * 2.3) > -0.45;
+        m.rotation.z += (Math.random() - 0.5) * 0.45;
+      } else {
+        const sc = 0.92 + Math.sin(t * 22 + i) * 0.16;
+        m.scale.setScalar(sc);
+      }
+    }
+    if (ap.flapL && ap.flapR) {
+      const flap = Math.sin(t * 7.5) * 0.22;
+      ap.flapL.rotation.y = flap;
+      ap.flapR.rotation.y = -flap;
+    }
+  }
+
   function triggerMoveChoreography(entry, moveObj, isCapture, isCastleRook = false) {
     const fromPos = squareToWorld(moveObj.from);
     const toPos = squareToWorld(moveObj.to);
@@ -1493,12 +2012,27 @@
 
     const flags = moveObj.flags || "";
     const isPromotion = flags.includes("p");
+    const isNarutoTheme = entry.theme === "naruto";
     const isKnightJump = type === "n";
-    const isBatCatBlink = type === "q" && color === "b";
-    const isBunnyFloat = type === "q" && color === "w";
-    const isRookHeavy = type === "r";
+    const isBatCatBlink = !isNarutoTheme && type === "q" && color === "b";
+    const isBunnyFloat = !isNarutoTheme && type === "q" && color === "w";
+    const isRookHeavy = type === "r" && !(isNarutoTheme && isCapture);
 
-    const duration = isKnightJump ? 0.52 : isBatCatBlink ? 0.46 : isRookHeavy ? 0.48 : 0.36;
+    const duration = isNarutoTheme && isCapture
+      ? 0.74
+      : isNarutoTheme
+      ? 0.52
+      : isKnightJump
+      ? 0.52
+      : isBatCatBlink
+      ? 0.46
+      : isRookHeavy
+      ? 0.48
+      : 0.36;
+
+    const dx = toPos.x - fromPos.x;
+    const dz = toPos.z - fromPos.z;
+    const moveYaw = (dx !== 0 || dz !== 0) ? Math.atan2(dx, dz) : (color === "w" ? Math.PI : 0);
 
     entry.isMoving = true;
     entry.rootGroup.position.set(fromPos.x, 0, fromPos.z);
@@ -1509,6 +2043,9 @@
       toPos,
       duration,
       elapsed: 0,
+      theme: entry.theme || "fantasy",
+      hero: entry.hero || null,
+      moveYaw,
       isKnightJump,
       isBatCatBlink,
       isBunnyFloat,
@@ -1521,7 +2058,10 @@
       impactFired: false
     });
 
-    if (isKnightJump) {
+    if (isNarutoTheme) {
+      const heroColor = entry.hero ? entry.hero.mainHex : (color === "w" ? 0x38bdf8 : 0xef4444);
+      spawnBurstParticles(fromPos.x, 0.25, fromPos.z, isCapture ? heroColor : (entry.hero ? entry.hero.ringHex : 0xe2e8f0), isCapture ? 11 : 7, 1.5, 1.2, 0.044);
+    } else if (isKnightJump) {
       spawnBurstParticles(fromPos.x, 0.14, fromPos.z, color === "w" ? 0xeef2ff : 0x64748b, 8, 1.3, 2.5, 0.04);
     } else if (isBatCatBlink) {
       spawnBurstParticles(fromPos.x, 0.45, fromPos.z, 0xa855f7, 14, 1.8, -0.5, 0.045);
@@ -1591,6 +2131,25 @@
     // Update per-square role symbol badges (universal icon + label anchored to each square)
     syncRoleMarkers(chess, snapshot.showRoleMarkers !== false);
 
+    // Track touched/selected square immediately even when board pieces aren't rebuilt
+    const prevSelected = activeSelectedSquare;
+    activeSelectedSquare = selectedSquare || null;
+    if (theme === "naruto" && activeSelectedSquare && activeSelectedSquare !== prevSelected) {
+      const selPiece = chess.get(activeSelectedSquare);
+      if (selPiece) {
+        const sp = squareToWorld(activeSelectedSquare);
+        const pKey = `${selPiece.color}${selPiece.type.toUpperCase()}`;
+        const hId = window.NarutoRoster
+          ? window.NarutoRoster.getHeroIdForPiece(activeSelectedSquare, pKey, snapshot.heroMap)
+          : null;
+        const hObj = hId && window.NarutoRoster ? window.NarutoRoster.getHero(hId) : null;
+        const selHex = hObj ? hObj.mainHex : (selPiece.color === "w" ? 0x38bdf8 : 0xa855f7);
+        const ringHex = hObj ? hObj.ringHex : selHex;
+        spawnShockwaveRing(sp.x, sp.z, selHex, 1.22, 0.38);
+        spawnBurstParticles(sp.x, 0.52, sp.z, ringHex, 12, 1.75, 1.2, 0.046);
+      }
+    }
+
     // Skip tearing down 3D pieces when only square selection / legal highlights changed
     const boardStateKey = `${chess.fen()}|${theme}|${isCheck}|${isCheckmate}|${checkTurn}|${modelRevision}`;
     if (!pendingAnim && boardStateKey === lastBoardStateKey && activePieceEntries.length > 0) {
@@ -1624,7 +2183,8 @@
           { color: capColor, type: capType },
           capSq,
           theme,
-          attackerType === "n" ? 0.28 : 0.16
+          theme === "naruto" ? 0.48 : (attackerType === "n" ? 0.28 : 0.16),
+          pendingAnim.capturedHeroId || null
         );
       }
     }
@@ -1637,6 +2197,14 @@
         if (!piece) continue;
 
         const key = `${piece.color}${piece.type.toUpperCase()}`;
+        const assetKey =
+          theme === "naruto" && window.NarutoRoster
+            ? window.NarutoRoster.getHeroIdForPiece(sq, key, snapshot.heroMap)
+            : key;
+        const heroCfg =
+          theme === "naruto" && window.NarutoRoster
+            ? window.NarutoRoster.getHero(assetKey)
+            : null;
         const worldPos = squareToWorld(sq);
 
         // Hierarchy: rootGroup (x,0,z) -> actorGroup (animations) -> facingGroup (Math.PI / 0) -> visual
@@ -1649,15 +2217,23 @@
         // White pieces on +Z face North (-Z => Math.PI); Black pieces on -Z face South (+Z => 0)
         facingGroup.rotation.y = piece.color === "w" ? Math.PI : 0;
 
-        const built = instantiatePieceVisual(key, theme);
+        const built = instantiatePieceVisual(assetKey, theme);
         facingGroup.add(built.visual);
         actorGroup.add(facingGroup);
+        let jutsuOrb = null;
+        if (theme === "naruto") {
+          jutsuOrb = createHeroJutsuOrb(heroCfg, piece.color === "w", piece.type);
+          actorGroup.add(jutsuOrb);
+        }
         rootGroup.add(actorGroup);
         piecesGroup.add(rootGroup);
 
         const entry = {
           sq,
           key,
+          heroId: heroCfg ? heroCfg.id : null,
+          hero: heroCfg,
+          theme,
           color: piece.color,
           type: piece.type,
           kind: built.kind,
@@ -1666,6 +2242,7 @@
           actorGroup,
           facingGroup,
           visual: built.visual,
+          jutsuOrb,
           parts: cacheArticulatedParts(built.visual, built.kind),
           isMoving: false,
           isMultiView: Boolean(built.isMultiView),
@@ -1774,8 +2351,50 @@
 
     const dom = renderer.domElement;
     dom.addEventListener("contextmenu", (e) => e.preventDefault());
+
+    const pickSquareAtEvent = (e, allowEmptyFloor = false) => {
+      const rect = dom.getBoundingClientRect();
+      if (!rect.width || !rect.height) return null;
+      ndcPointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      ndcPointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(ndcPointer, camera);
+      const hits = raycaster.intersectObjects(raycastTargets, true);
+      for (const hit of hits) {
+        if (hit.object && hit.object.userData && hit.object.userData.ignoreRaycast) continue;
+        let cur = hit.object;
+        while (cur) {
+          if (cur.userData && cur.userData.pieceSquare) {
+            return cur.userData.pieceSquare;
+          }
+          if (allowEmptyFloor && cur.userData && cur.userData.square) {
+            return cur.userData.square;
+          }
+          cur = cur.parent;
+        }
+      }
+      return null;
+    };
+
+    dom.addEventListener("pointermove", (e) => {
+      if (!lastSyncSnapshot || lastSyncSnapshot.theme !== "naruto") {
+        if (hoveredSquare) hoveredSquare = null;
+        return;
+      }
+      const now = performance.now();
+      if (now - lastHoverRayAt < 55) return;
+      lastHoverRayAt = now;
+      hoveredSquare = pickSquareAtEvent(e, false);
+    });
+
+    dom.addEventListener("pointerleave", () => {
+      hoveredSquare = null;
+    });
+
     dom.addEventListener("pointerdown", (e) => {
       pointerDownPos = { x: e.clientX, y: e.clientY };
+      if (lastSyncSnapshot && lastSyncSnapshot.theme === "naruto") {
+        hoveredSquare = pickSquareAtEvent(e, false);
+      }
     });
 
     dom.addEventListener("pointerup", (e) => {
@@ -1783,22 +2402,9 @@
       const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
       if (dist > 6 || !onSquareClickCb) return;
 
-      const rect = dom.getBoundingClientRect();
-      ndcPointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-      ndcPointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-
-      raycaster.setFromCamera(ndcPointer, camera);
-      const hits = raycaster.intersectObjects(raycastTargets, true);
-      for (const hit of hits) {
-        if (hit.object && hit.object.userData && hit.object.userData.ignoreRaycast) continue;
-        let cur = hit.object;
-        while (cur) {
-          if (cur.userData && (cur.userData.pieceSquare || cur.userData.square)) {
-            onSquareClickCb(cur.userData.pieceSquare || cur.userData.square);
-            return;
-          }
-          cur = cur.parent;
-        }
+      const picked = pickSquareAtEvent(e, true);
+      if (picked) {
+        onSquareClickCb(picked);
       }
     });
   }
@@ -1817,6 +2423,157 @@
       let curY = 0;
 
       const parts = tw.entry.parts;
+      const jutsuOrb = tw.entry.jutsuOrb || parts.rasengan || parts.chidori;
+
+      if (tw.theme === "naruto") {
+        const dx = tw.toPos.x - tw.fromPos.x;
+        const dz = tw.toPos.z - tw.fromPos.z;
+        const dist = Math.hypot(dx, dz) || 1;
+        const dirX = dx / dist;
+        const dirZ = dz / dist;
+        if (!tw.entry.isMultiView) {
+          tw.entry.facingGroup.rotation.y = tw.moveYaw;
+        }
+
+        if (tw.isCapture && !tw.isCastleRook) {
+          // 2-stage Jutsu Rasengan (Konoha) / Chidori (Akatsuki): Charge (0..0.38) -> Ninja Dash Thrust (0.38..1)
+          const dashPhase = rawT < 0.38 ? (rawT / 0.38) * 0.12 : 0.12 + Math.pow((rawT - 0.38) / 0.62, 1.45) * 0.88;
+          const posX = THREE.MathUtils.lerp(tw.fromPos.x, tw.toPos.x, dashPhase);
+          const posZ = THREE.MathUtils.lerp(tw.fromPos.z, tw.toPos.z, dashPhase);
+          curY = rawT < 0.38
+            ? Math.sin((rawT / 0.38) * Math.PI) * 0.14
+            : Math.sin(((rawT - 0.38) / 0.62) * Math.PI) * (tw.isKnightJump ? 1.15 : 0.44);
+          tw.entry.rootGroup.position.set(posX, curY, posZ);
+
+          const lean = rawT < 0.38 ? 0.14 : 0.32;
+          tw.entry.actorGroup.rotation.x = dirZ * lean;
+          tw.entry.actorGroup.rotation.z = -dirX * lean;
+          if (rawT < 0.38) {
+            const crouch = 1 - Math.sin((rawT / 0.38) * Math.PI) * 0.09;
+            tw.entry.actorGroup.scale.set(1.04, crouch, 1.04);
+          } else {
+            tw.entry.actorGroup.scale.setScalar(1.04);
+          }
+
+          if (jutsuOrb) {
+            jutsuOrb.visible = true;
+            const ud = jutsuOrb.userData || {};
+            if (ud.anchorMode === "body") {
+              jutsuOrb.position.set(0, 0, 0);
+            } else if (ud.anchorMode === "floor") {
+              jutsuOrb.position.set(dirX * 0.18, 0.035, dirZ * 0.18);
+            } else {
+              const reach = rawT < 0.38 ? 0.30 : 0.42;
+              jutsuOrb.position.set(dirX * reach, 0.56, dirZ * reach);
+            }
+            const baseScale = ud.anchorMode === "hand"
+              ? (ud.heroScale || (tw.type === "k" ? 1.25 : tw.type === "q" ? 1.18 : 1.0))
+              : 1.05;
+            const orbScale = baseScale * (
+              rawT < 0.38
+                ? 0.65 + (rawT / 0.38) * 0.45
+                : rawT >= 0.72
+                ? 1.1 + Math.sin(((rawT - 0.72) / 0.28) * Math.PI) * 0.48
+                : 1.1
+            );
+            jutsuOrb.scale.setScalar(orbScale);
+            animateHeroJutsuOrb(jutsuOrb, dt, tw.elapsed);
+          }
+
+          if (Math.random() < 0.65) {
+            const chakraHex = tw.hero ? tw.hero.ringHex : (tw.color === "w" ? 0x38bdf8 : 0x818cf8);
+            spawnBurstParticles(posX + dirX * 0.24, curY + 0.52, posZ + dirZ * 0.24, chakraHex, 1, 1.05, 0.2, 0.042);
+          }
+
+          if (!tw.impactFired && rawT >= 0.72) {
+            tw.impactFired = true;
+            const mainHex = tw.hero ? tw.hero.mainHex : (tw.color === "w" ? 0x38bdf8 : 0xa855f7);
+            const coreHex = tw.hero ? tw.hero.coreHex : (tw.color === "w" ? 0xe0f2fe : 0xf43f5e);
+            const ringHex = tw.hero ? tw.hero.ringHex : mainHex;
+            spawnShockwaveRing(tw.toPos.x, tw.toPos.z, mainHex, 2.25, 0.56);
+            spawnShockwaveRing(tw.toPos.x, tw.toPos.z, ringHex, 1.48, 0.42);
+            spawnBurstParticles(tw.toPos.x, 0.45, tw.toPos.z, mainHex, 24, 3.2, 4.2, 0.058);
+            spawnBurstParticles(tw.toPos.x, 0.36, tw.toPos.z, coreHex, 12, 2.4, 1.6, 0.052);
+            cameraShakeTime = 0.24;
+            cameraShakeStrength = 0.09;
+          }
+
+          if (rawT >= 1) {
+            tw.entry.isMoving = false;
+            tw.entry.rootGroup.position.set(tw.toPos.x, 0, tw.toPos.z);
+            tw.entry.actorGroup.rotation.set(0, 0, 0);
+            tw.entry.actorGroup.scale.setScalar(1);
+            if (!tw.entry.isMultiView) {
+              tw.entry.facingGroup.rotation.y = tw.color === "w" ? Math.PI : 0;
+            }
+            if (jutsuOrb) {
+              jutsuOrb.visible = false;
+              jutsuOrb.scale.setScalar(1);
+            }
+            activeMoveTweens.splice(i, 1);
+          }
+          continue;
+        }
+
+        // Non-capture move: Ninja Dash WITH active Rasengan / Chidori Jutsu!
+        curY = tw.isKnightJump
+          ? Math.sin(rawT * Math.PI) * 1.45
+          : Math.abs(Math.sin(rawT * Math.PI * 3)) * 0.16;
+        tw.entry.rootGroup.position.set(curX, curY, curZ);
+        const runAmt = Math.sin(rawT * Math.PI);
+        tw.entry.actorGroup.rotation.x = dirZ * runAmt * 0.28;
+        tw.entry.actorGroup.rotation.z = -dirX * runAmt * 0.28;
+
+        if (jutsuOrb && !tw.isCastleRook) {
+          jutsuOrb.visible = true;
+          const ud = jutsuOrb.userData || {};
+          if (ud.anchorMode === "body") {
+            jutsuOrb.position.set(0, 0, 0);
+          } else if (ud.anchorMode === "floor") {
+            jutsuOrb.position.set(dirX * 0.14, 0.035, dirZ * 0.14);
+          } else {
+            jutsuOrb.position.set(dirX * 0.34, 0.55, dirZ * 0.34);
+          }
+          const baseScale = ud.anchorMode === "hand"
+            ? (ud.heroScale || (tw.type === "k" ? 1.15 : tw.type === "q" ? 1.1 : 0.94))
+            : 1.0;
+          const moveScale = baseScale * (0.75 + Math.sin(rawT * Math.PI) * 0.32);
+          jutsuOrb.scale.setScalar(moveScale);
+          animateHeroJutsuOrb(jutsuOrb, dt, tw.elapsed);
+        }
+
+        if (Math.random() < 0.48) {
+          const trailHex = tw.hero ? tw.hero.ringHex : (tw.color === "w" ? 0x38bdf8 : 0x818cf8);
+          spawnBurstParticles(curX + dirX * 0.18, curY + 0.5, curZ + dirZ * 0.18, trailHex, 1, 0.85, 0.3, 0.036);
+        }
+
+        if (!tw.impactFired && rawT >= 0.72) {
+          tw.impactFired = true;
+          const landHex = tw.hero ? tw.hero.mainHex : (tw.color === "w" ? 0x38bdf8 : 0xa855f7);
+          spawnShockwaveRing(tw.toPos.x, tw.toPos.z, landHex, 1.42, 0.44);
+          spawnBurstParticles(tw.toPos.x, 0.42, tw.toPos.z, landHex, 12, 2.2, 3.0, 0.048);
+          if (tw.isPromotion) {
+            const promColor = tw.color === "w" ? 0xfbbf24 : 0xef4444;
+            spawnShockwaveRing(tw.toPos.x, tw.toPos.z, promColor, 1.9, 0.65);
+            spawnBurstParticles(tw.toPos.x, 0.5, tw.toPos.z, promColor, 22, 2.2, 2.0, 0.058);
+          }
+        }
+        if (rawT >= 1) {
+          tw.entry.isMoving = false;
+          tw.entry.rootGroup.position.set(tw.toPos.x, 0, tw.toPos.z);
+          tw.entry.actorGroup.rotation.set(0, 0, 0);
+          tw.entry.actorGroup.scale.setScalar(1);
+          if (!tw.entry.isMultiView) {
+            tw.entry.facingGroup.rotation.y = tw.color === "w" ? Math.PI : 0;
+          }
+          if (jutsuOrb) {
+            jutsuOrb.visible = false;
+            jutsuOrb.scale.setScalar(1);
+          }
+          activeMoveTweens.splice(i, 1);
+        }
+        continue;
+      }
 
       if (tw.isKnightJump) {
         curY = Math.sin(rawT * Math.PI) * 1.65;
@@ -1956,7 +2713,60 @@
       }
 
       const { type, color } = entry;
-      const { head, wingL: wl, wingR: wr, wpn, crown, earL, earR, flagGroup, crystal, gargTop, hat, shield } = parts;
+      const { head, torso, armL, armR, wingL: wl, wingR: wr, wpn, crown, earL, earR, flagGroup, crystal, gargTop, hat, shield } = parts;
+
+      if (entry.theme === "naruto") {
+        const isJutsuReady =
+          !entry.defeated &&
+          (entry.sq === activeSelectedSquare || entry.sq === hoveredSquare);
+        const orb = entry.jutsuOrb;
+        if (isJutsuReady) {
+          g.position.y = 0.08 + Math.sin(t * 6.5) * 0.028;
+          g.scale.set(1.03, 1.03 + Math.sin(t * 5.0) * 0.02, 1.03);
+          g.rotation.z = Math.sin(t * 3.5) * 0.04;
+          if (orb) {
+            orb.visible = true;
+            const ud = orb.userData || {};
+            if (ud.anchorMode === "body") {
+              orb.position.set(0, 0, 0);
+              const s = 0.96 + Math.sin(t * 7) * 0.06;
+              orb.scale.setScalar(s);
+            } else if (ud.anchorMode === "floor") {
+              orb.position.set(0, 0.035, 0);
+              const s = 0.98 + Math.sin(t * 6) * 0.05;
+              orb.scale.setScalar(s);
+            } else {
+              const zFront = entry.color === "w" ? -0.34 : 0.34;
+              const xSide = entry.color === "w" ? 0.16 : -0.16;
+              orb.position.set(xSide, 0.56, zFront);
+              const s = (ud.heroScale || (entry.type === "k" ? 1.15 : entry.type === "q" ? 1.1 : 0.92)) *
+                (0.92 + Math.sin(t * 10) * 0.12);
+              orb.scale.setScalar(s);
+            }
+            animateHeroJutsuOrb(orb, dt, t);
+          }
+          entry.smokeTimer -= dt;
+          if (entry.smokeTimer <= 0) {
+            entry.smokeTimer = 0.18;
+            const p = entry.rootGroup.position;
+            const jt = entry.hero ? entry.hero.jutsuType : "rasengan";
+            const pHex = entry.hero ? entry.hero.mainHex : (entry.color === "w" ? 0x38bdf8 : 0xa855f7);
+            if (jt === "gates" || jt === "amaterasu" || jt === "susanoo") {
+              // Vertical rising Eight Gates / Amaterasu / Susanoo flames
+              spawnBurstParticles(p.x + (Math.random() - 0.5) * 0.45, 0.12, p.z + (Math.random() - 0.5) * 0.45, pHex, 2, 1.8, -4.5, 0.044);
+            } else {
+              const zOff = entry.color === "w" ? -0.26 : 0.26;
+              spawnBurstParticles(p.x, 0.56, p.z + zOff, pHex, 2, 0.95, 0.4, 0.036);
+            }
+          }
+        } else {
+          if (orb) orb.visible = false;
+          // Alive ninja breathing & chakra stance
+          g.scale.set(1, 1 + Math.sin(t * 2.5) * 0.018, 1);
+          g.rotation.z = Math.sin(t * 1.4) * 0.024;
+        }
+        continue;
+      }
 
       if (type === "k" && color === "w") {
         g.scale.set(1, 1 + Math.sin(t * 2.2) * 0.018, 1);

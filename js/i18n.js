@@ -16,6 +16,7 @@
       nav_aria: "Pilih Mode Permainan",
 
       skin_fantasy: "Skin: Fantasi 3D",
+      skin_naruto: "Skin: Naruto 3D (Jutsu)",
       skin_gibran: "Skin: Gibran Solo",
       skin_satpam: "Skin: Satpam vs Maling",
       skin_beladiri: "Skin: MMA vs Silat",
@@ -440,6 +441,7 @@
       toast_swap_p2p: "Posisi awal diatur ke Catur {side}.",
       toast_side_locked: "Warna bidak ditentukan oleh sesi P2P / Turnamen.",
       toast_theme_fantasy: "Tema Bidak Fantasi 9-Sudut (3D) diaktifkan!",
+      toast_theme_naruto: "Skin Naruto 3D aktif! Makan bidak lawan pakai Jutsu Rasengan!",
       toast_theme_gibran: "Tema Skin Gibran (9-Sudut 3D) diaktifkan!",
       toast_theme_satpam: "Tema Satpam vs Maling (9-Sudut) diaktifkan!",
       toast_theme_beladiri: "Tema Bela Diri MMA vs Silat diaktifkan!",
@@ -490,6 +492,7 @@
       nav_aria: "Choose Game Mode",
 
       skin_fantasy: "Skin: 3D Fantasy",
+      skin_naruto: "Skin: Naruto 3D (Jutsu)",
       skin_gibran: "Skin: Gibran Solo",
       skin_satpam: "Skin: Guard vs Thief",
       skin_beladiri: "Skin: MMA vs Silat",
@@ -914,6 +917,7 @@
       toast_swap_p2p: "Initial side set to {side}.",
       toast_side_locked: "Piece color is assigned by the P2P / Tournament session.",
       toast_theme_fantasy: "9-Angle 3D Fantasy skin activated!",
+      toast_theme_naruto: "Naruto 3D skin active! Capture enemies with Rasengan Jutsu!",
       toast_theme_gibran: "Gibran Solo 3D skin activated!",
       toast_theme_satpam: "Guard vs Thief 3D skin activated!",
       toast_theme_beladiri: "MMA vs Silat 3D skin activated!",

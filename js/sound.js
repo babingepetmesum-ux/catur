@@ -137,6 +137,63 @@
       }
     }
 
+    playJutsuCharge(isWhite = true, jutsuType = "") {
+      const jt = jutsuType || (isWhite ? "rasengan" : "lightning");
+      if (jt === "lightning") {
+        this._tone(880, 0.11, "sawtooth", 0.22, 0, 1460);
+        this._tone(620, 0.14, "square", 0.14, 0.025, 1180);
+      } else if (jt === "gates" || jt === "fang") {
+        this._tone(210, 0.15, "sawtooth", 0.24, 0, 560);
+        this._woodClick(290, 0.52, 0.03);
+      } else if (jt === "blossom" || jt === "byakugan") {
+        this._tone(520, 0.16, "sine", 0.22, 0, 880);
+        this._tone(780, 0.14, "triangle", 0.18, 0.03, 1080);
+      } else if (jt === "gravity" || jt === "susanoo" || jt === "amaterasu") {
+        this._tone(160, 0.22, "sawtooth", 0.22, 0, 95);
+        this._tone(480, 0.18, "triangle", 0.18, 0.02, 720);
+      } else if (jt === "explosion" || jt === "blood") {
+        this._tone(310, 0.14, "sawtooth", 0.20, 0, 690);
+        this._woodClick(210, 0.5, 0.02);
+      } else if (jt === "kamui" || jt === "water" || jt === "sand" || jt === "blades" || jt === "shadow") {
+        this._tone(420, 0.17, "triangle", 0.22, 0, 820);
+        this._tone(630, 0.13, "sine", 0.16, 0.03, 480);
+      } else {
+        this._tone(340, 0.16, "sine", 0.26, 0, 740);
+        this._tone(510, 0.14, "triangle", 0.16, 0.03, 920);
+      }
+    }
+
+    playRasengan(isWhite = true, isCapture = true, jutsuType = "") {
+      const jt = jutsuType || (isWhite ? "rasengan" : "lightning");
+      if (!isCapture) {
+        this.playJutsuCharge(isWhite, jt);
+        this._woodClick(isWhite ? 240 : 220, 0.48, 0.16);
+        return;
+      }
+      if (jt === "lightning") {
+        this._tone(820, 0.20, "sawtooth", 0.26, 0, 1520);
+        this._tone(620, 0.22, "square", 0.20, 0.04, 240);
+        this._tone(210, 0.24, "sawtooth", 0.40, 0.24, 62);
+      } else if (jt === "gates" || jt === "explosion") {
+        this._tone(240, 0.22, "sawtooth", 0.30, 0, 620);
+        this._tone(135, 0.30, "sawtooth", 0.46, 0.22, 42);
+        this._woodClick(170, 0.78, 0.24);
+      } else if (jt === "gravity" || jt === "susanoo" || jt === "amaterasu") {
+        this._tone(180, 0.26, "triangle", 0.32, 0, 85);
+        this._tone(540, 0.24, "sawtooth", 0.24, 0.05, 980);
+        this._tone(140, 0.30, "sawtooth", 0.44, 0.26, 48);
+      } else if (jt === "blossom" || jt === "byakugan" || jt === "blades") {
+        this._tone(560, 0.22, "sine", 0.28, 0, 1080);
+        this._tone(880, 0.20, "triangle", 0.22, 0.05, 1320);
+        this._woodClick(220, 0.74, 0.25);
+      } else {
+        this._tone(260, 0.28, "sine", 0.34, 0, 880);
+        this._tone(390, 0.26, "triangle", 0.26, 0.04, 1120);
+        this._tone(240, 0.24, "sawtooth", 0.42, 0.28, 68);
+        this._woodClick(180, 0.72, 0.28);
+      }
+    }
+
     playCheck() {
       this._tone(620, 0.14, "sine", 0.52, 0, 560);
       this._tone(480, 0.17, "triangle", 0.46, 0.075, 420);
