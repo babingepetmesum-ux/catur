@@ -717,7 +717,7 @@
     };
   }
 
-  function buildPhotoReliefFromImage(img, cacheKey, pieceKey, viewName, theme = "fantasy") {
+  function buildPhotoReliefFromImage(img, cacheKey, pieceKey, viewName, theme = "fantasy", cropRect = null) {
     if (reliefTemplateCache.has(cacheKey)) {
       return reliefTemplateCache.get(cacheKey);
     }
@@ -725,8 +725,8 @@
     const meta = getPieceMeta(pieceKey, theme);
     const type = meta.type;
     const isWhite = meta.isWhite;
-    const rawW = img.naturalWidth || img.width || 64;
-    const rawH = img.naturalHeight || img.height || 64;
+    const rawW = cropRect ? cropRect.sw : (img.naturalWidth || img.width || 64);
+    const rawH = cropRect ? cropRect.sh : (img.naturalHeight || img.height || 64);
     const scaleUp = rawW < 110 ? 2 : 1;
     const W = rawW * scaleUp;
     const H = rawH * scaleUp;
@@ -737,7 +737,11 @@
     const sCtx = srcCanvas.getContext("2d", { willReadFrequently: true });
     sCtx.imageSmoothingEnabled = true;
     sCtx.imageSmoothingQuality = "high";
-    sCtx.drawImage(img, 0, 0, W, H);
+    if (cropRect) {
+      sCtx.drawImage(img, cropRect.sx, cropRect.sy, cropRect.sw, cropRect.sh, 0, 0, W, H);
+    } else {
+      sCtx.drawImage(img, 0, 0, W, H);
+    }
 
     let pixels = null;
     try {
@@ -1084,7 +1088,7 @@
 
   function getViewImageUrl(pieceKey, viewName, theme = "fantasy") {
     if (theme === "naruto") {
-      return `assets/pieces/naruto/heroes/views/${pieceKey}_${viewName}.png?v=3d66`;
+      return `assets/pieces/naruto/heroes/sheets/${pieceKey}.png?v=3d68`;
     }
     if (CUSTOM_RELIEF_THEMES.has(theme)) {
       return `assets/pieces/${theme}/views/${pieceKey}_${viewName}.png?v=3d17`;
@@ -1158,12 +1162,61 @@
   function preloadAllReliefModels(theme = "fantasy") {
     const reliefTheme = CUSTOM_RELIEF_THEMES.has(theme) ? theme : "fantasy";
     touchReliefThemeLru(reliefTheme);
-    const keysToLoad =
-      reliefTheme === "naruto" && window.NarutoRoster && Array.isArray(window.NarutoRoster.HEROES)
-        ? window.NarutoRoster.HEROES.map((h) => h.id)
-        : PIECE_KEYS;
+    const triggerSync = () => {
+      modelRevision++;
+      clearTimeout(reliefSyncTimer);
+      reliefSyncTimer = setTimeout(() => {
+        if (lastSyncSnapshot) syncBoard(lastSyncSnapshot);
+      }, 25);
+    };
+
+    if (reliefTheme === "naruto" && window.NarutoRoster && Array.isArray(window.NarutoRoster.HEROES)) {
+      window.NarutoRoster.HEROES.forEach((hero) => {
+        const heroId = hero.id;
+        const sheetStartKey = `${reliefTheme}:sheet_${heroId}`;
+        if (reliefLoadStarted.has(sheetStartKey)) return;
+        reliefLoadStarted.add(sheetStartKey);
+
+        const img = new Image();
+        img.onload = () => {
+          if (!initialized || !reliefLoadStarted.has(sheetStartKey)) return;
+          const nw = img.naturalWidth || 576;
+          const nh = img.naturalHeight || 1584;
+          const cellW = Math.floor(nw / 3);
+          const cellH = Math.floor(nh / 3);
+          RELIEF_VIEW_NAMES.forEach((viewName, idx) => {
+            const col = idx % 3;
+            const row = Math.floor(idx / 3);
+            const cacheKey = `${reliefTheme}:${heroId}_${viewName}`;
+            buildPhotoReliefFromImage(img, cacheKey, heroId, viewName, reliefTheme, {
+              sx: col * cellW,
+              sy: row * cellH,
+              sw: cellW,
+              sh: cellH
+            });
+          });
+          triggerSync();
+        };
+        img.onerror = () => {
+          // Fallback to front hero portrait so hero never renders as a blank disc
+          const fbImg = new Image();
+          fbImg.onload = () => {
+            if (!initialized || !reliefLoadStarted.has(sheetStartKey)) return;
+            buildPhotoReliefFromImage(fbImg, `${reliefTheme}:${heroId}_front`, heroId, "front", reliefTheme);
+            triggerSync();
+          };
+          fbImg.onerror = () => {
+            reliefLoadStarted.delete(sheetStartKey);
+          };
+          fbImg.src = `assets/pieces/naruto/heroes/${heroId}.png?v=3d68`;
+        };
+        img.src = getViewImageUrl(heroId, "front", reliefTheme);
+      });
+      return;
+    }
+
     RELIEF_VIEW_NAMES.forEach((viewName) => {
-      keysToLoad.forEach((pieceKey) => {
+      PIECE_KEYS.forEach((pieceKey) => {
         const cacheKey = `${reliefTheme}:${pieceKey}_${viewName}`;
         if (reliefLoadStarted.has(cacheKey)) return;
         reliefLoadStarted.add(cacheKey);
@@ -1171,11 +1224,7 @@
         img.onload = () => {
           if (!initialized || !reliefLoadStarted.has(cacheKey)) return;
           buildPhotoReliefFromImage(img, cacheKey, pieceKey, viewName, reliefTheme);
-          modelRevision++;
-          clearTimeout(reliefSyncTimer);
-          reliefSyncTimer = setTimeout(() => {
-            if (lastSyncSnapshot) syncBoard(lastSyncSnapshot);
-          }, 25);
+          triggerSync();
         };
         img.onerror = () => {
           reliefLoadStarted.delete(cacheKey);
